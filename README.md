@@ -1,5 +1,7 @@
 # Antikythera Mechanism — Interactive Venus Simulation (UCL Model)
 
+**Live Interactive Demo (GitHub Pages):** https://metaphorz.github.io/antikythera/
+
 A self-contained, single-file interactive HTML/CSS/JS simulation of the **Venus epicyclic gear train** from the UCL Antikythera Research Team's reconstruction (*Freeth et al., Scientific Reports 11:5821, 2021*, [DOI: 10.1038/s41598-021-84310-w](https://doi.org/10.1038/s41598-021-84310-w)).
 
 Designed for iPad Safari (touch-first) and desktop browsers with zero external dependencies.
