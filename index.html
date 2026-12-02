@@ -1,0 +1,4181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Antikythera Mechanism — Interactive Venus Simulation (UCL Model)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-deep: #0b0e13;
+      --bg-panel: #12161f;
+      --bg-elevated: #1a212e;
+      --border-subtle: rgba(212, 175, 110, 0.2);
+      --border-strong: rgba(212, 175, 110, 0.45);
+      --bronze-light: #ebd09b;
+      --bronze-mid: #c49752;
+      --bronze-dark: #78582a;
+      --verdigris: #53c7a7;
+      --venus-blue: #5aa9ff;
+      --venus-bright: #a3d2ff;
+      --sun-gold: #f5c352;
+      --retro-red: #ff6b4a;
+      --retro-glow: rgba(255, 107, 74, 0.34);
+      --station-amber: #ffbe4f;
+      --text-primary: #f3ede2;
+      --text-secondary: #b0a697;
+      --text-muted: #7a7368;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: radial-gradient(ellipse at 50% 0%, #1a202e 0%, var(--bg-deep) 68%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding:
+        env(safe-area-inset-top, 0px)
+        env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px)
+        env(safe-area-inset-left, 0px);
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 15px;
+      background: rgba(13, 17, 25, 0.93);
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1rem, 1.75vw, 1.25rem);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--bronze-light);
+    }
+
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+      background: rgba(196, 151, 82, 0.1);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 2px 9px;
+      white-space: nowrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    button, .link-btn {
+      font-family: inherit;
+      font-size: 0.79rem;
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 140ms ease, border-color 140ms ease, transform 80ms ease, color 140ms ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    button:hover, .link-btn:hover {
+      background: #242c3d;
+      border-color: var(--border-strong);
+    }
+
+    button:active, .link-btn:active {
+      transform: scale(0.97);
+    }
+
+    button:focus-visible, .link-btn:focus-visible {
+      outline: 2px solid var(--bronze-light);
+      outline-offset: 2px;
+    }
+
+    button.active, button[aria-pressed="true"] {
+      background: rgba(196, 151, 82, 0.24);
+      border-color: var(--bronze-light);
+      color: var(--bronze-light);
+    }
+
+    button.accent-retro {
+      background: rgba(255, 107, 74, 0.14);
+      border-color: rgba(255, 107, 74, 0.48);
+      color: #ff9f89;
+    }
+
+    button.accent-retro:hover {
+      background: rgba(255, 107, 74, 0.24);
+      border-color: var(--retro-red);
+      color: #ffd3c7;
+    }
+
+    .link-btn.diagram-link {
+      background: rgba(83, 199, 167, 0.12);
+      border-color: rgba(83, 199, 167, 0.44);
+      color: #8df0d4;
+    }
+
+    .link-btn.diagram-link:hover {
+      background: rgba(83, 199, 167, 0.22);
+      border-color: var(--verdigris);
+      color: #c4fff0;
+    }
+
+    /* ── Main Dual-Canvas Stage ─────────────────────────────── */
+    .workspace {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 9px 14px 7px;
+      min-height: 0;
+    }
+
+    .stage {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: 1.06fr 0.94fr;
+      gap: 12px;
+      min-height: 360px;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, rgba(22, 27, 38, 0.95) 0%, rgba(13, 17, 24, 0.98) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-height: 0;
+      position: relative;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 228, 178, 0.06);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 11px;
+      border-bottom: 1px solid rgba(212, 175, 110, 0.12);
+      background: rgba(10, 13, 19, 0.56);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--bronze-light);
+    }
+
+    .inline-diagram-anchor {
+      font-size: 0.71rem;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: #7ee3c7;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(126, 227, 199, 0.5);
+      padding-bottom: 1px;
+    }
+
+    .inline-diagram-anchor:hover {
+      color: #c2ffef;
+      border-bottom-color: #c2ffef;
+    }
+
+    .panel-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(8, 10, 15, 0.74);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-group button {
+      border: none;
+      background: transparent;
+      padding: 3px 7px;
+      font-size: 0.71rem;
+      border-radius: 5px;
+      color: var(--text-secondary);
+    }
+
+    .seg-group button.active {
+      background: rgba(196, 151, 82, 0.28);
+      color: var(--bronze-light);
+    }
+
+    /* Opacity / X-Ray compact inline control */
+    .opacity-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(8, 10, 15, 0.68);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 2px 7px;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .opacity-ctrl input[type="range"] {
+      width: 62px;
+      height: 14px;
+      accent-color: var(--bronze-mid);
+      cursor: pointer;
+    }
+
+    .canvas-wrap {
+      flex: 1 1 auto;
+      position: relative;
+      min-height: 295px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas.interactive-dial {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas.interactive-dial.orbit-cursor {
+      cursor: move;
+    }
+
+    canvas.interactive-dial.dragging {
+      cursor: grabbing;
+    }
+
+    /* Floating Camera Toolbar on Base Machine Canvas */
+    .cam-hud {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      z-index: 4;
+      pointer-events: auto;
+    }
+
+    .cam-hud .seg-group,
+    .cam-hud .cam-pill {
+      background: rgba(11, 14, 21, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .cam-hud button {
+      padding: 4px 7px;
+      font-size: 0.7rem;
+    }
+
+    .cam-readout {
+      position: absolute;
+      bottom: 10px;
+      right: 11px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--text-secondary);
+      background: rgba(11, 14, 21, 0.78);
+      border: 1px solid rgba(212, 175, 110, 0.16);
+      border-radius: 6px;
+      padding: 3px 7px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .canvas-cta {
+      position: absolute;
+      bottom: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--bronze-light);
+      background: linear-gradient(180deg, rgba(46, 36, 22, 0.94), rgba(24, 19, 12, 0.96));
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 6px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 16px rgba(235, 208, 155, 0.16);
+      white-space: nowrap;
+      z-index: 5;
+      cursor: pointer;
+    }
+
+    .canvas-cta:hover {
+      background: linear-gradient(180deg, rgba(64, 49, 28, 0.96), rgba(34, 26, 16, 0.98));
+      border-color: var(--bronze-light);
+      color: #fff2d4;
+    }
+
+    .canvas-cta.subtle {
+      font-weight: 500;
+      font-size: 0.71rem;
+      padding: 4px 11px;
+      color: var(--text-secondary);
+      background: rgba(11, 14, 21, 0.84);
+      border-color: var(--border-subtle);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .canvas-cta.subtle:hover {
+      color: var(--bronze-light);
+      border-color: var(--border-strong);
+    }
+
+    .retro-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 4px 12px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      background: linear-gradient(90deg, rgba(64, 20, 14, 0.92), rgba(92, 28, 18, 0.94), rgba(64, 20, 14, 0.92));
+      border-bottom: 1px solid rgba(255, 107, 74, 0.58);
+      color: #ffd9cf;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .retro-banner.visible {
+      display: flex;
+    }
+
+    .retro-banner.stationary {
+      background: linear-gradient(90deg, rgba(58, 41, 12, 0.92), rgba(82, 58, 16, 0.94), rgba(58, 41, 12, 0.92));
+      border-bottom-color: rgba(255, 190, 79, 0.62);
+      color: #ffe8b8;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(90, 169, 255, 0.4);
+      background: rgba(90, 169, 255, 0.12);
+      color: var(--venus-bright);
+      transition: all 180ms ease;
+    }
+
+    .status-pill.retrograde {
+      border-color: var(--retro-red);
+      background: rgba(255, 107, 74, 0.2);
+      color: #ffb8a7;
+      box-shadow: 0 0 12px var(--retro-glow);
+    }
+
+    .status-pill.stationary {
+      border-color: var(--station-amber);
+      background: rgba(255, 190, 79, 0.2);
+      color: #ffe09e;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* ── Floating Mouseover Component Tooltip ───────────────── */
+    .hover-tooltip {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 90;
+      pointer-events: none;
+      max-width: 280px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(13, 17, 26, 0.97);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+      opacity: 0;
+      transform: translate3d(-9999px, -9999px, 0);
+      will-change: transform, opacity;
+      transition: opacity 90ms ease;
+      font-size: 0.76rem;
+      line-height: 1.42;
+    }
+
+    .hover-tooltip.visible {
+      opacity: 1;
+    }
+
+    .tt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .tt-title {
+      font-weight: 600;
+      color: var(--bronze-light);
+      font-size: 0.8rem;
+    }
+
+    .tt-badge {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid rgba(212, 175, 110, 0.35);
+      color: var(--bronze-light);
+      background: rgba(196, 151, 82, 0.14);
+    }
+
+    .tt-badge.artifact {
+      border-color: rgba(83, 199, 167, 0.55);
+      color: #8ff0d4;
+      background: rgba(83, 199, 167, 0.14);
+    }
+
+    .tt-meta {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--venus-bright);
+      margin-bottom: 4px;
+    }
+
+    .tt-desc {
+      color: #d4ccc0;
+      font-size: 0.73rem;
+    }
+
+    /* ── Panel Footers (Gear Ribbon & Telemetry) ────────────── */
+    .panel-footer {
+      border-top: 1px solid rgba(212, 175, 110, 0.12);
+      background: rgba(9, 12, 17, 0.76);
+      padding: 7px 10px;
+      flex-shrink: 0;
+    }
+
+    .gear-ribbon {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+      padding-bottom: 1px;
+    }
+
+    .gear-chip {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(212, 175, 110, 0.2);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .gear-chip strong {
+      color: var(--bronze-light);
+      font-weight: 600;
+    }
+
+    .gear-chip.frag-d {
+      border-color: rgba(83, 199, 167, 0.45);
+      background: rgba(83, 199, 167, 0.09);
+    }
+
+    .gear-chip.frag-d strong {
+      color: #84ebd0;
+    }
+
+    .gear-chip.active, .gear-chip.hovered {
+      border-color: var(--bronze-light);
+      background: rgba(231, 196, 136, 0.22);
+      color: var(--text-primary);
+    }
+
+    .gear-op {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 0 1px;
+      user-select: none;
+    }
+
+    .gear-inspector-line {
+      margin-top: 5px;
+      font-size: 0.72rem;
+      line-height: 1.32;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      height: 2.65em;
+      overflow: hidden;
+    }
+
+    .gear-inspector-line > span:first-child {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .gear-inspector-line .mono {
+      font-family: var(--font-mono);
+      color: var(--bronze-light);
+      white-space: nowrap;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-value.retro {
+      color: #ff9c85;
+    }
+
+    .vel-bar-track {
+      position: relative;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.09);
+      margin-top: 3px;
+      overflow: hidden;
+    }
+
+    .vel-bar-zero {
+      position: absolute;
+      left: 38%;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: rgba(255, 255, 255, 0.45);
+      z-index: 2;
+    }
+
+    .vel-bar-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 99px;
+      background: var(--venus-blue);
+    }
+
+    /* ── Collapsible Figure 6 Cross-Section Strip ───────────── */
+    .layers-drawer {
+      background: linear-gradient(180deg, rgba(19, 24, 34, 0.96), rgba(12, 16, 23, 0.98));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: none;
+    }
+
+    .layers-drawer.open {
+      display: block;
+    }
+
+    .layers-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      border-bottom: 1px solid rgba(212, 175, 110, 0.12);
+      font-size: 0.72rem;
+      color: var(--bronze-light);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-weight: 600;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .layers-header span.sub {
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 400;
+      color: var(--text-secondary);
+      font-size: 0.73rem;
+    }
+
+    #layersCanvas {
+      width: 100%;
+      height: 120px;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* ── Bottom Tactile Control Dock ────────────────────────── */
+    .dock {
+      display: grid;
+      grid-template-columns: auto minmax(220px, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px;
+      background: rgba(13, 17, 24, 0.95);
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .play-btn {
+      background: linear-gradient(180deg, rgba(216, 171, 95, 0.28), rgba(154, 113, 50, 0.26));
+      border-color: var(--bronze-mid);
+      color: var(--bronze-light);
+      font-weight: 600;
+      padding: 7px 14px;
+      min-width: 84px;
+      justify-content: center;
+    }
+
+    .play-btn.playing {
+      background: linear-gradient(180deg, rgba(90, 169, 255, 0.25), rgba(45, 102, 173, 0.25));
+      border-color: var(--venus-blue);
+      color: var(--venus-bright);
+    }
+
+    .wheel-scrubber-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .synodic-bar {
+      position: relative;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--text-muted);
+    }
+
+    .synodic-track {
+      position: relative;
+      flex: 1 1 auto;
+      height: 6px;
+      margin: 0 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .synodic-retro-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, rgba(255, 190, 79, 0.7), var(--retro-red), rgba(255, 190, 79, 0.7));
+      border-radius: 999px;
+    }
+
+    .synodic-marker {
+      position: absolute;
+      top: -2px;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      border-radius: 50%;
+      background: var(--venus-bright);
+      border: 2px solid #0b0e13;
+      box-shadow: 0 0 8px rgba(159, 208, 255, 0.9);
+      pointer-events: none;
+    }
+
+    .knurled-wheel {
+      position: relative;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(180deg, #272017 0%, #3a2d1d 45%, #241d14 100%);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 224, 165, 0.14);
+      overflow: hidden;
+      cursor: ew-resize;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .knurled-ridges {
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(231, 196, 136, 0.24) 0px,
+        rgba(231, 196, 136, 0.24) 2px,
+        rgba(0, 0, 0, 0.42) 2px,
+        rgba(0, 0, 0, 0.42) 6px,
+        transparent 6px,
+        transparent 14px
+      );
+      pointer-events: none;
+      will-change: background-position;
+    }
+
+    .knurled-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(11, 14, 19, 0.78) 0%, transparent 18%, transparent 82%, rgba(11, 14, 19, 0.78) 100%);
+      pointer-events: none;
+    }
+
+    .knurled-label {
+      position: relative;
+      z-index: 2;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--bronze-light);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Native Dialog Modals (Info + Interactive Geartrain Diagram) ── */
+    dialog.modal-dialog {
+      max-width: 720px;
+      width: calc(100vw - 26px);
+      max-height: min(88dvh, 800px);
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      background: #121722;
+      color: var(--text-primary);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+    }
+
+    dialog.modal-dialog.wide {
+      max-width: 960px;
+    }
+
+    dialog.modal-dialog::backdrop {
+      background: rgba(5, 7, 11, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(10, 13, 19, 0.78);
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      color: var(--bronze-light);
+    }
+
+    .modal-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      max-height: calc(min(88dvh, 800px) - 56px);
+      line-height: 1.56;
+      font-size: 0.87rem;
+      color: #d7d0c5;
+    }
+
+    .modal-body h3 {
+      margin: 15px 0 6px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--bronze-light);
+    }
+
+    .modal-body h3:first-child { margin-top: 0; }
+    .modal-body p { margin: 0 0 10px; }
+    .modal-body ul { margin: 0 0 12px; padding-left: 18px; }
+    .modal-body li { margin-bottom: 6px; }
+
+    .modal-body a {
+      color: #88e6cc;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .formula-box {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 10px 0 12px;
+      color: var(--bronze-light);
+      overflow-x: auto;
+    }
+
+    .callout-epistemology {
+      background: rgba(83, 199, 167, 0.09);
+      border-left: 3px solid var(--verdigris);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      margin-top: 12px;
+      color: #d7eee6;
+    }
+
+    /* Interactive Geartrain SVG Diagram Styling */
+    .diagram-svg-wrap {
+      background: radial-gradient(ellipse at 50% 50%, #192030 0%, #0d111a 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px;
+      overflow-x: auto;
+    }
+
+    .diagram-svg {
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+      display: block;
+    }
+
+    .diag-node {
+      cursor: pointer;
+      transition: filter 150ms ease;
+    }
+
+    .diag-node:hover .node-box,
+    .diag-node.active .node-box {
+      stroke: #ffe3a3;
+      stroke-width: 2.2;
+      filter: drop-shadow(0 0 10px rgba(235, 208, 155, 0.35));
+    }
+
+    .diag-detail-card {
+      margin-top: 12px;
+      padding: 12px 15px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .diag-detail-main h4 {
+      margin: 0 0 4px;
+      font-size: 0.94rem;
+      color: var(--bronze-light);
+    }
+
+    .diag-detail-main p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: #d4ccc0;
+    }
+
+    .diag-factor-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(83, 199, 167, 0.07);
+      border: 1px solid rgba(83, 199, 167, 0.28);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      flex-wrap: wrap;
+    }
+
+    /* ── Responsive iPad Portrait & Smaller Viewports ───────── */
+    @media (max-width: 980px) {
+      .stage {
+        grid-template-columns: 1fr;
+      }
+      .canvas-wrap {
+        min-height: 335px;
+      }
+      .dock {
+        grid-template-columns: 1fr;
+        gap: 9px;
+      }
+      .dock-group {
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .brand-tag {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Top Museum Instrument Header ── -->
+  <header class="topbar">
+    <div class="brand">
+      <h1>Antikythera Mechanism · Venus</h1>
+      <span class="brand-tag">UCL Model (Freeth et al., 2021) · 51 ~ 44 + 34 ~ 26 ~ 63</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnDemoRetro" class="accent-retro" title="Jump right before First Station and glide slowly through retrograde">
+        <span>↺ Watch Retrograde</span>
+      </button>
+      <a href="#geartrain" id="linkGeartrainTop" class="link-btn diagram-link" title="Open interactive UCL Figure 3f &amp; S23 geartrain schematic">
+        <span>⚙ Geartrain Diagram ↗</span>
+      </a>
+      <button id="btnToggleLayers" aria-pressed="false" title="Show live Figure 6 side-profile layer stack &amp; nested coaxial tubes">
+        <span>Fig. 6 Layers</span>
+      </button>
+      <button id="btnInfo" title="Archaeological evidence vs UCL reconstruction">
+        <span>UCL Evidence</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main Synchronized Dual View ── -->
+  <main class="workspace">
+    <div class="stage">
+
+      <!-- LEFT PANEL: Zoomable, 3D-Rotatable, X-Rayable Base Machine -->
+      <section class="panel" aria-label="Venus epicyclic gear train">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>Base Machine</span>
+            <a href="#geartrain" id="linkGeartrainInline" class="inline-diagram-anchor" title="Open interactive geartrain schematic (UCL Fig. 3f &amp; S23)">Fig. 3f &amp; S23 Diagram ↗</a>
+          </div>
+          <div class="panel-controls">
+            <div class="seg-group" role="group" aria-label="Reference frame">
+              <button id="btnFrameMech" class="active" title="Authentic mechanism view: 51-tooth gear stays fixed while b1 rotates">Fixed 51</button>
+              <button id="btnFrameB1" title="Co-rotating view: lock b1 upright to see the pure circular epicycle">Lock b1</button>
+            </div>
+            <label class="opacity-ctrl" title="Adjust gear semitransparency to inspect overlapping layers">
+              <span>X-Ray</span>
+              <input id="opacitySlider" type="range" min="30" max="100" value="100" aria-label="Gear opacity" />
+            </label>
+            <button id="btnXray" aria-pressed="false" title="Toggle semitransparent X-Ray gear view (50% opacity)">Ghost</button>
+            <button id="btnVectors" class="active" aria-pressed="true" title="Show carry vs epicycle velocity arrows on the driving pin">Vectors</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <!-- Floating 3D Rotate & Zoom Camera Controls -->
+          <div class="cam-hud" aria-label="Base machine camera controls">
+            <div class="seg-group" role="group" aria-label="Drag mode">
+              <button id="btnModeTurn" class="active" title="Drag wheel to turn b1 through time (Shift+drag or right-drag orbits 3D)">↻ Turn</button>
+              <button id="btnModeOrbit" title="Drag to rotate and tilt the base machine in 3D">⟳ Orbit 3D</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="3D view presets">
+              <button id="btnView3D" class="active" title="Full 3D Antikythera Mechanism with casing, side hand crank, and front dial plane">3D Machine</button>
+              <button id="btnView2D" title="Move closer into the starting Venus gear configuration">Gear Close-Up</button>
+              <button id="btnViewLayers" title="Steep oblique view exposing every Z-layer and shaft">Stack</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Zoom controls">
+              <button id="btnZoomOut" title="Zoom out">−</button>
+              <button id="btnZoomReset" title="Reset camera view">86%</button>
+              <button id="btnZoomIn" title="Zoom in to watch triangular teeth mesh">+</button>
+            </div>
+          </div>
+
+          <div id="camReadout" class="cam-readout">3D Machine · Tilt 44°</div>
+
+          <canvas id="gearCanvas" class="interactive-dial" aria-label="Interactive 3D Antikythera Mechanism — click gearwork to move closer, drag to turn or orbit, scroll or pinch to zoom"></canvas>
+          <button id="btnZoomCloser" class="canvas-cta" title="Smoothly move closer into the Venus gear configuration">⊕ Click Gearwork to Move Closer</button>
+        </div>
+
+        <div class="panel-footer">
+          <div class="gear-ribbon" id="gearRibbon" role="list" aria-label="Venus gear train components">
+            <button class="gear-chip" data-gear="frame">Frame</button>
+            <button class="gear-chip" data-gear="b1"><strong>b1</strong> 224t</button>
+            <span class="gear-op">▸</span>
+            <button class="gear-chip" data-gear="g51"><strong>51</strong> fixed</button>
+            <span class="gear-op">~</span>
+            <button class="gear-chip" data-gear="g44"><strong>44</strong></button>
+            <span class="gear-op">+</span>
+            <button class="gear-chip" data-gear="g34"><strong>34</strong></button>
+            <span class="gear-op">~</span>
+            <button class="gear-chip" data-gear="g26"><strong>26</strong> idler</button>
+            <span class="gear-op">~</span>
+            <button class="gear-chip frag-d" data-gear="g63"><strong>63</strong> Frag. D</button>
+            <span class="gear-op">▸</span>
+            <button class="gear-chip" data-gear="pin"><strong>Pin</strong></button>
+            <button class="gear-chip" data-gear="slot"><strong>Slot Arm</strong></button>
+            <button class="gear-chip" data-gear="tube"><strong>Tube</strong></button>
+          </div>
+          <div class="gear-inspector-line" id="gearInspector">
+            <span>Hover or click any component on either dial to identify · 289 synodic cycles / 462 years</span>
+            <span class="mono">ω₆₃ = +289/462 rev/yr</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Front Zodiac Cosmos Dial -->
+      <section class="panel" aria-label="Venus against the zodiac">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>Front Zodiac Dial</span>
+            <span style="color:var(--text-muted);font-weight:400;">Fig. 6 Rings</span>
+          </div>
+          <div class="panel-controls">
+            <span id="motionBadge" class="status-pill">
+              <span class="status-dot"></span>
+              <span id="motionBadgeText">PROGRADE ↻</span>
+            </span>
+          </div>
+        </div>
+
+        <div id="retroBanner" class="retro-banner" aria-live="polite">
+          <span>Crank turning forward ↻</span>
+          <span>·</span>
+          <span id="retroBannerAction">Venus reversing ↺</span>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="zodiacCanvas" class="interactive-dial" aria-label="Front Greek Zodiac dial showing Venus and Mean Sun"></canvas>
+        </div>
+
+        <div class="panel-footer">
+          <div class="telemetry-grid">
+            <div class="metric">
+              <span class="metric-label">Elapsed Time</span>
+              <span class="metric-value" id="valTime">Day 0.0 · Yr 0.00</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Venus Zodiac</span>
+              <span class="metric-value" id="valZodiac">0° 00′ ΚΡΙΟΣ</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Venus Rate (°/day)</span>
+              <span class="metric-value" id="valVel">+0.00°/day</span>
+              <div class="vel-bar-track" aria-hidden="true">
+                <div class="vel-bar-zero"></div>
+                <div class="vel-bar-fill" id="velBarFill"></div>
+              </div>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Elongation</span>
+              <span class="metric-value" id="valElong">+0.0° E</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- COLLAPSIBLE FIGURE 6 CROSS-SECTION & NESTED TUBES -->
+    <aside id="layersDrawer" class="layers-drawer" aria-label="Figure 6 gear layers and nested coaxial tubes">
+      <div class="layers-header">
+        <span>Figure 6 · Gear Layering &amp; Nested Coaxial Tubes (Live Cross-Section — Hover/Click Any Layer)</span>
+        <span class="sub" id="layersReadout">6 layers packed in ~9.7 mm · Sapphire tube drives Front Venus Ring</span>
+      </div>
+      <canvas id="layersCanvas"></canvas>
+    </aside>
+  </main>
+
+  <!-- ── Bottom iPad-Friendly Tactile Control Dock ── -->
+  <footer class="dock">
+    <div class="dock-group">
+      <button id="btnPlay" class="play-btn" aria-pressed="false">▶ Play</button>
+      <div class="seg-group" role="group" aria-label="Playback speed">
+        <button class="speed-btn" data-speed="0.12" title="Ultra-slow: step smoothly through retrograde">0.12×</button>
+        <button class="speed-btn active" data-speed="0.5" title="Slow inspection speed">0.5×</button>
+        <button class="speed-btn" data-speed="1.5" title="Standard synodic pace">1.5×</button>
+        <button class="speed-btn" data-speed="5" title="Fast overview">5×</button>
+      </div>
+      <button id="btnStepBack" title="Step backward 1 day (Left Arrow)">−1d</button>
+      <button id="btnStepFwd" title="Step forward 1 day (Right Arrow)">+1d</button>
+    </div>
+
+    <div class="wheel-scrubber-wrap">
+      <div class="synodic-bar">
+        <span>Sup. Conj.</span>
+        <div class="synodic-track" title="Synodic cycle progress (583.88 days); crimson band = 42.1-day retrograde window">
+          <div class="synodic-retro-zone" id="synodicRetroZone"></div>
+          <div class="synodic-marker" id="synodicMarker"></div>
+        </div>
+        <span id="synodicPhaseText" style="color:var(--bronze-light)">Synodic 0°</span>
+      </div>
+      <div id="knurledWheel" class="knurled-wheel" role="slider" tabindex="0"
+           aria-label="Turn the Antikythera main drive wheel forward or backward through time"
+           aria-valuemin="-10000" aria-valuemax="10000" aria-valuenow="0">
+        <div class="knurled-ridges" id="knurledRidges"></div>
+        <div class="knurled-vignette"></div>
+        <div class="knurled-label">
+          <span>◂</span>
+          <span id="knurledText">Drag Wheel Forward Through Time</span>
+          <span>▸</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock-group">
+      <button id="btnFine" aria-pressed="false" title="Fine-scrub mode (5× slower wheel drag for inspecting stationary points)">Fine Scrub</button>
+      <button id="btnJumpPreRetro" title="Jump 14 days before First Station">Approach Retro</button>
+      <button id="btnJumpInfConj" title="Jump to Inferior Conjunction (peak retrograde)">Inf. Conj.</button>
+      <button id="btnJumpMaxElong" title="Jump to Maximum Eastern Elongation (+46.3°)">Max Elong.</button>
+      <button id="btnClearTrail" title="Clear the zodiac path trail">Clear Trail</button>
+    </div>
+  </footer>
+
+  <!-- ── Floating Mouseover Component Identification Tooltip ── -->
+  <div id="hoverTooltip" class="hover-tooltip" role="tooltip" aria-hidden="true">
+    <div class="tt-head">
+      <span class="tt-title" id="ttTitle">Component</span>
+      <span class="tt-badge" id="ttBadge">UCL Model</span>
+    </div>
+    <div class="tt-meta" id="ttMeta">Layer · Rate</div>
+    <div class="tt-desc" id="ttDesc">Description</div>
+  </div>
+
+  <!-- ── INTERACTIVE GEARTRAIN DIAGRAM MODAL (UCL Fig. 3f & S23) ── -->
+  <dialog id="diagramModal" class="modal-dialog wide">
+    <div class="modal-head">
+      <h2>Interactive Venus Geartrain Diagram · UCL Fig. 3f, S23 &amp; Fig. 6</h2>
+      <button id="btnCloseDiagram" aria-label="Close geartrain diagram">✕ Close</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:10px;">
+        Hover or click any element in the schematic below to inspect its tooth count, prime-factor role, meshing direction, and layer depth—or highlight it directly in the live base machine.
+      </p>
+
+      <div class="diagram-svg-wrap">
+        <svg id="geartrainSvg" class="diagram-svg" viewBox="0 0 920 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive UCL Venus geartrain schematic">
+          <defs>
+            <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#ebd09b" />
+            </marker>
+            <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#7ec2ff" />
+            </marker>
+          </defs>
+
+          <!-- Background Layer Bands (Fig. 6 Z-Layers) -->
+          <rect x="12" y="14" width="896" height="64" rx="8" fill="rgba(130,115,92,0.08)" stroke="rgba(212,175,110,0.16)" />
+          <text x="24" y="31" fill="#8b8274" font-size="10" font-family="ui-monospace, Menlo, monospace">CARRIER / FRAME (b1 &amp; FIXED ARBOR)</text>
+
+          <rect x="12" y="88" width="896" height="66" rx="8" fill="rgba(196,151,82,0.08)" stroke="rgba(212,175,110,0.18)" />
+          <text x="24" y="105" fill="#b89866" font-size="10" font-family="ui-monospace, Menlo, monospace">LAYER 1 · FIXED 51 ~ DRIVEN 44</text>
+
+          <rect x="12" y="164" width="896" height="66" rx="8" fill="rgba(83,199,167,0.08)" stroke="rgba(83,199,167,0.22)" />
+          <text x="24" y="181" fill="#78d8bc" font-size="10" font-family="ui-monospace, Menlo, monospace">LAYER 2 · COMPOUND 34 ~ IDLER 26 ~ FRAGMENT D 63 (r1)</text>
+
+          <rect x="12" y="240" width="896" height="64" rx="8" fill="rgba(90,169,255,0.08)" stroke="rgba(90,169,255,0.22)" />
+          <text x="24" y="257" fill="#85c4ff" font-size="10" font-family="ui-monospace, Menlo, monospace">LAYER 3 → FRONT DIAL · PIN-AND-SLOT → NESTED COAXIAL TUBE → VENUS RING</text>
+
+          <!-- Mechanical Coupling Connectors -->
+          <path d="M 164 56 L 298 56 L 298 102" fill="none" stroke="rgba(235,208,155,0.45)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrowGold)" />
+          <path d="M 164 56 L 478 56 L 478 178" fill="none" stroke="rgba(235,208,155,0.3)" stroke-width="1.4" stroke-dasharray="4 3" />
+          <path d="M 164 56 L 664 56 L 664 178" fill="none" stroke="rgba(235,208,155,0.3)" stroke-width="1.4" stroke-dasharray="4 3" />
+          <text x="392" y="49" fill="#b89866" font-size="10" font-family="ui-monospace, Menlo, monospace">b1 carrier plate revolves arbors at +1 rev/yr</text>
+
+          <!-- 51 ~ 44 mesh -->
+          <line x1="186" y1="126" x2="227" y2="126" stroke="#ebd09b" stroke-width="2.4" marker-end="url(#arrowGold)" />
+          <text x="206" y="119" text-anchor="middle" fill="#ebd09b" font-size="12" font-family="ui-monospace, Menlo, monospace">~</text>
+
+          <!-- 44 + 34 coaxial rivet shaft -->
+          <line x1="298" y1="146" x2="298" y2="180" stroke="#f5c352" stroke-width="3.5" />
+          <text x="312" y="167" fill="#f5c352" font-size="11" font-family="ui-monospace, Menlo, monospace">+ coaxial</text>
+
+          <!-- 34 ~ 26 mesh -->
+          <line x1="368" y1="204" x2="416" y2="204" stroke="#ebd09b" stroke-width="2.4" marker-end="url(#arrowGold)" />
+          <text x="392" y="197" text-anchor="middle" fill="#ebd09b" font-size="12" font-family="ui-monospace, Menlo, monospace">~</text>
+
+          <!-- 26 ~ 63 mesh -->
+          <line x1="540" y1="204" x2="584" y2="204" stroke="#78d8bc" stroke-width="2.4" marker-end="url(#arrowGold)" />
+          <text x="562" y="197" text-anchor="middle" fill="#78d8bc" font-size="12" font-family="ui-monospace, Menlo, monospace">~</text>
+
+          <!-- 63 -> Driving Pin -> Slotted Arm -> Coaxial Tube -> Front Venus Ring -->
+          <path d="M 670 224 L 670 276 L 580 276" fill="none" stroke="#7ec2ff" stroke-width="2.4" marker-end="url(#arrowBlue)" />
+          <line x1="436" y1="276" x2="366" y2="276" stroke="#7ec2ff" stroke-width="2.4" marker-end="url(#arrowBlue)" />
+          <line x1="220" y1="276" x2="164" y2="276" stroke="#7ec2ff" stroke-width="2.4" marker-end="url(#arrowBlue)" />
+
+          <!-- Nodes -->
+          <!-- b1 -->
+          <g class="diag-node" data-node="b1" transform="translate(26, 36)">
+            <rect class="node-box" width="138" height="36" rx="7" fill="#2b2214" stroke="#c49752" stroke-width="1.4" />
+            <text x="11" y="16" fill="#ebd09b" font-size="11.5" font-weight="600">b1 · Main Wheel</text>
+            <text x="11" y="29" fill="#b0a697" font-size="9.2" font-family="ui-monospace, Menlo, monospace">224t · +1.000 rev/yr</text>
+          </g>
+
+          <!-- Fixed 51 -->
+          <g class="diag-node" data-node="g51" transform="translate(26, 108)">
+            <rect class="node-box" width="160" height="38" rx="7" fill="#29231b" stroke="#b89a6e" stroke-width="1.5" />
+            <text x="11" y="17" fill="#ebd09b" font-size="11.5" font-weight="600">51t · Fixed Frame</text>
+            <text x="11" y="31" fill="#b0a697" font-size="9.2" font-family="ui-monospace, Menlo, monospace">3×17 · 0 rev/yr (fixed)</text>
+          </g>
+
+          <!-- 44 -->
+          <g class="diag-node" data-node="g44" transform="translate(228, 108)">
+            <rect class="node-box" width="140" height="38" rx="7" fill="#322514" stroke="#c49752" stroke-width="1.5" />
+            <text x="11" y="17" fill="#ebd09b" font-size="11.5" font-weight="600">44t · Driven</text>
+            <text x="11" y="31" fill="#b0a697" font-size="9.2" font-family="ui-monospace, Menlo, monospace">4×11 · +51/44 rel.</text>
+          </g>
+
+          <!-- 34 -->
+          <g class="diag-node" data-node="g34" transform="translate(228, 185)">
+            <rect class="node-box" width="140" height="38" rx="7" fill="#3a2b14" stroke="#e0b56d" stroke-width="1.5" />
+            <text x="11" y="17" fill="#f2d59b" font-size="11.5" font-weight="600">34t · Pinion</text>
+            <text x="11" y="31" fill="#b0a697" font-size="9.2" font-family="ui-monospace, Menlo, monospace">2×17 · +51/44 rel.</text>
+          </g>
+
+          <!-- 26 Idler -->
+          <g class="diag-node" data-node="g26" transform="translate(418, 185)">
+            <rect class="node-box" width="122" height="38" rx="7" fill="#382914" stroke="#e0b56d" stroke-width="1.5" />
+            <text x="11" y="17" fill="#f2d59b" font-size="11.5" font-weight="600">26t · Idler ↺</text>
+            <text x="11" y="31" fill="#b0a697" font-size="9.2" font-family="ui-monospace, Menlo, monospace">Reverses sense</text>
+          </g>
+
+          <!-- 63 Fragment D -->
+          <g class="diag-node" data-node="g63" transform="translate(586, 185)">
+            <rect class="node-box" width="172" height="38" rx="7" fill="#183329" stroke="#53c7a7" stroke-width="1.8" />
+            <text x="11" y="17" fill="#91f2d7" font-size="11.5" font-weight="600">63t · Fragment D (r1)</text>
+            <text x="11" y="31" fill="#8adbc4" font-size="9.2" font-family="ui-monospace, Menlo, monospace">9×7 · +289/462 rev/yr</text>
+          </g>
+
+          <!-- Driving Pin -->
+          <g class="diag-node" data-node="pin" transform="translate(772, 185)">
+            <rect class="node-box" width="120" height="38" rx="7" fill="#1a293f" stroke="#7ec2ff" stroke-width="1.5" />
+            <text x="10" y="17" fill="#a3d2ff" font-size="11" font-weight="600">Driving Pin</text>
+            <text x="10" y="31" fill="#8cbbe8" font-size="9.2" font-family="ui-monospace, Menlo, monospace">r/R = 0.7233</text>
+          </g>
+          <line x1="758" y1="204" x2="772" y2="204" stroke="#7ec2ff" stroke-width="2" />
+
+          <!-- Slotted Follower Arm -->
+          <g class="diag-node" data-node="slot" transform="translate(436, 258)">
+            <rect class="node-box" width="144" height="36" rx="7" fill="#17273c" stroke="#7ec2ff" stroke-width="1.5" />
+            <text x="10" y="16" fill="#a3d2ff" font-size="11" font-weight="600">Slotted Arm</text>
+            <text x="10" y="29" fill="#8cbbe8" font-size="9.2" font-family="ui-monospace, Menlo, monospace" id="diagLiveVel">Live: +0.00°/day</text>
+          </g>
+
+          <!-- Nested Coaxial Tube -->
+          <g class="diag-node" data-node="tube" transform="translate(220, 258)">
+            <rect class="node-box" width="146" height="36" rx="7" fill="#17273c" stroke="#7ec2ff" stroke-width="1.5" />
+            <text x="10" y="16" fill="#a3d2ff" font-size="11" font-weight="600">Nested Tube</text>
+            <text x="10" y="29" fill="#8cbbe8" font-size="9.2" font-family="ui-monospace, Menlo, monospace">Coaxial to front dial</text>
+          </g>
+
+          <!-- Front Venus Ring -->
+          <g class="diag-node" data-node="venusRing" transform="translate(26, 258)">
+            <rect class="node-box" width="138" height="36" rx="7" fill="#192c46" stroke="#a3d2ff" stroke-width="1.6" />
+            <text x="10" y="16" fill="#d3ebff" font-size="11" font-weight="600">Venus Ring ♀</text>
+            <text x="10" y="29" fill="#9bc7f0" font-size="9.2" font-family="ui-monospace, Menlo, monospace" id="diagLiveZodiac">0° ΚΡΙΟΣ</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="diag-detail-card" id="diagDetailCard">
+        <div class="diag-detail-main">
+          <h4 id="diagNodeTitle">Fragment D Epicyclic Gear (r1 · 63 teeth)</h4>
+          <p id="diagNodeDesc">Surviving 63-tooth gear from Fragment D; supplies the factors 9 × 7 needed for the 462-year Venus cycle and carries the offset driving pin (r/R = 0.7233).</p>
+        </div>
+        <button id="btnDiagHighlight" class="active">Highlight in Base Machine →</button>
+      </div>
+
+      <div class="diag-factor-strip">
+        <span>Exact Ratio: (51 / 44) × (34 / 26) × (26 / 63) = (3×17 × 2×17) / (4×11 × 9×7) = <strong>289 / 462</strong></span>
+        <span style="color:#8df0d4;">Synodic Period: 583.88 days (true: 583.92 d)</span>
+      </div>
+
+      <p style="margin-top:12px;font-size:0.8rem;color:var(--text-secondary);">
+        <strong>Source Paper (Open Access):</strong>
+        Freeth, T., Higgon, D., Dacanalis, A., MacDonald, L., Georgakopoulou, M., &amp; Wojcik, A. (2021).
+        <em>A Model of the Cosmos in the ancient Greek Antikythera Mechanism.</em> Scientific Reports 11, 5821 —
+        <a href="https://doi.org/10.1038/s41598-021-84310-w" target="_blank" rel="noopener noreferrer">nature.com / DOI 10.1038/s41598-021-84310-w ↗</a>
+        (see Figure 3f for planetary gear trains, Figure 6 for layered nested coaxial tubes, and Supplementary Figure S23 for mechanical connections).
+      </p>
+    </div>
+  </dialog>
+
+  <!-- ── UCL Model & Archaeological Evidence Modal ── -->
+  <dialog id="infoModal" class="modal-dialog">
+    <div class="modal-head">
+      <h2>UCL Antikythera Model · Venus Mechanism &amp; Evidence</h2>
+      <button id="btnCloseModal" aria-label="Close modal">✕ Close</button>
+    </div>
+    <div class="modal-body">
+      <h3>1. How the Mechanism Produces Retrograde Motion</h3>
+      <p>
+        Turn the main drive wheel <strong>b1</strong> steadily in one direction (clockwise, 1 revolution per solar year).
+        A fixed <strong>51-tooth</strong> gear anchored to the central frame meshes with a <strong>44-tooth</strong> gear carried on <strong>b1</strong>.
+        Riveted to the 44-tooth gear is a <strong>34-tooth</strong> gear, which drives a <strong>26-tooth</strong> idler, which in turn drives the
+        <strong>63-tooth</strong> epicyclic gear (<strong>r1</strong>, surviving in Fragment D) in the <em>same</em> clockwise sense as <strong>b1</strong>.
+      </p>
+      <div class="formula-box">
+        Gear train (Fig. 3f &amp; S23):  51(fixed) ~ 44 + 34 ~ 26(idler) ~ 63(Frag. D)<br/>
+        Epicycle rate relative to b1:  (51 / 44) × (34 / 26) × (26 / 63) = 1734 / 2772 = 289 / 462 rev/yr<br/>
+        Synodic period:  462 / 289 yr ≈ 583.88 days  (real Venus: 583.92 days)
+      </div>
+      <p>
+        An offset <strong>driving pin</strong> on the 63-tooth gear slides inside a <strong>slotted follower arm</strong> pivoted at the central axis.
+        Because the epicycle-to-deferent ratio is <code>r/R ≈ 0.7233</code> (giving Venus’s ±46.3° max elongation), whenever the pin swings through
+        the inner arc between the 63-tooth center and the central axis (near <strong>inferior conjunction</strong>), its backward epicyclic speed
+        briefly overwhelms <strong>b1</strong>’s forward rotation. The slotted arm—and the <strong>nested coaxial tube</strong> carrying Venus’s ring on the
+        front dial—pauses at First Station, reverses for <strong>~42 days</strong> across <strong>~16°</strong> of the zodiac, pauses at Second Station, and resumes forward motion.
+      </p>
+
+      <h3>2. Surviving Physical &amp; Epigraphic Constraints</h3>
+      <ul>
+        <li><strong>Fragment A (Main Drive Wheel b1):</strong> Preserves the four-spoked annual drive wheel (~223–224 teeth) carrying the inferior planet gearwork.</li>
+        <li><strong>Fragment D (63-tooth gear r1 + disk + plate):</strong> Surviving 63-tooth bronze gear whose prime factors (3² × 7) match the 462-year Venus cycle (2 × 3 × 7 × 11).</li>
+        <li><strong>Front Cover Inscription (FCI):</strong> X-ray CT revealed the Greek numeral <code>ΥΞΒ</code> = <strong>462</strong> associated with Venus, matching the period relation of 289 synodic cycles in 462 years.</li>
+        <li><strong>Figure 6 &amp; Full 69-Gear Reconstruction:</strong> UCL’s complete Cosmos model packs <strong>69 gears</strong> in thin layers, transmitting the motions of Moon, Mercury, Venus, Sun, Mars, Jupiter, and Saturn through concentric <strong>nested coaxial tubes</strong> to rotating marker rings on the front clockwise Greek zodiac dial.</li>
+      </ul>
+
+      <div class="callout-epistemology">
+        <strong>Model vs. Archaeology:</strong> We can simulate UCL’s published design (<a href="https://doi.org/10.1038/s41598-021-84310-w" target="_blank" rel="noopener noreferrer">Freeth et al., <em>Scientific Reports</em> 11:5821, 2021</a>) with mathematical confidence. Venus is constrained more tightly than Mars, Jupiter, or Saturn by Fragment D’s 63-tooth gear and the 462-year inscription—yet how closely this reconstruction matches the lost ancient gearing remains an open archaeological question.
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. EXACT UCL 2021 KINEMATIC & GEOMETRIC MODEL (FREETH ET AL., FIG. 3f/S23/6)
+      // =========================================================================
+      const TAU = Math.PI * 2;
+      const TROPICAL_YEAR_DAYS = 365.2422;
+
+      const Z_B1 = 224;  // Main Drive Wheel (estimated 223-224 in CT analyses)
+      const Z_51 = 51;   // Fixed central gear (shared with Mercury in full 69-gear UCL model)
+      const Z_44 = 44;   // Driven by fixed 51, mounted on b1
+      const Z_34 = 34;   // Coaxial compound gear riveted to 44
+      const Z_26 = 26;   // Idler gear reversing sense back to prograde
+      const Z_63 = 63;   // Surviving Fragment D gear r1
+
+      const SYNODIC_RATIO = 289 / 462;
+      const SYNODIC_PERIOD_YEARS = 462 / 289;
+      const SYNODIC_PERIOD_DAYS = SYNODIC_PERIOD_YEARS * TROPICAL_YEAR_DAYS;
+
+      // Uniform tooth-module pitch radii (r = Z / 2)
+      const R_B1 = Z_B1 / 2;   // 112.0
+      const R_51 = Z_51 / 2;   // 25.5
+      const R_44 = Z_44 / 2;   // 22.0
+      const R_34 = Z_34 / 2;   // 17.0
+      const R_26 = Z_26 / 2;   // 13.0
+      const R_63 = Z_63 / 2;   // 31.5
+
+      // Epicycle & deferent geometry for Venus (r/R = 0.7233 => max elongation 46.33 deg)
+      const R_DEFERENT = 39.0;
+      const RHO = 0.7233;
+      const R_PIN = R_DEFERENT * RHO; // 28.2087
+
+      const COS_ALPHA_STAT = -(1 + (1 + SYNODIC_RATIO) * RHO * RHO) / ((2 + SYNODIC_RATIO) * RHO);
+      const ALPHA_STAT_1 = Math.acos(COS_ALPHA_STAT); // ~167.01 deg
+      const ALPHA_STAT_2 = TAU - ALPHA_STAT_1;        // ~192.99 deg
+      const ALPHA_MAX_ELONG_E = Math.acos(-RHO);      // ~136.33 deg
+
+      // Exact meshing centers in b1's local frame (+x = Mean Sun axis)
+      const C51 = { x: 0, y: 0 };
+      const C63 = { x: R_DEFERENT, y: 0 };
+      const THETA_C44 = (-95 * Math.PI) / 180;
+      const D_51_44 = R_51 + R_44;
+      const C44 = {
+        x: D_51_44 * Math.cos(THETA_C44),
+        y: D_51_44 * Math.sin(THETA_C44),
+      };
+
+      const C26 = (() => {
+        const dx = C63.x - C44.x;
+        const dy = C63.y - C44.y;
+        const d = Math.hypot(dx, dy);
+        const a = R_34 + R_26;
+        const b = R_26 + R_63;
+        const xAlong = (a * a - b * b + d * d) / (2 * d);
+        const h = Math.sqrt(Math.max(0, a * a - xAlong * xAlong));
+        const ux = dx / d;
+        const uy = dy / d;
+        const p1 = { x: C44.x + xAlong * ux - h * uy, y: C44.y + xAlong * uy + h * ux };
+        const p2 = { x: C44.x + xAlong * ux + h * uy, y: C44.y + xAlong * uy - h * ux };
+        return Math.hypot(p1.x, p1.y) > Math.hypot(p2.x, p2.y) ? p1 : p2;
+      })();
+
+      function meshPhase(zA, thetaA0, centerA, zB, centerB) {
+        const phiAB = Math.atan2(centerB.y - centerA.y, centerB.x - centerA.x);
+        return phiAB + Math.PI - (Math.PI - zA * (phiAB - thetaA0)) / zB;
+      }
+
+      const THETA_51_0 = 0;
+      const THETA_44_0 = meshPhase(Z_51, THETA_51_0, C51, Z_44, C44);
+      const THETA_34_0 = THETA_44_0;
+      const THETA_26_0 = meshPhase(Z_34, THETA_34_0, C44, Z_26, C26);
+      const THETA_63_0 = meshPhase(Z_26, THETA_26_0, C26, Z_63, C63);
+
+      const START_MEAN_SUN_RAD = (105 * Math.PI) / 180;
+      const START_ALPHA_RAD = ALPHA_STAT_1 - (16 / SYNODIC_PERIOD_DAYS) * TAU;
+
+      // Z-Layer elevations (machine units, expanded gracefully when 3D tilted)
+      const Z_LAYER = {
+        frame: -24,
+        b1:    -14,
+        l1:    -4,
+        l2:    +8,
+        l3:    +20,
+        tube:  +36,
+      };
+
+      const ZODIAC = [
+        { greek: 'ΚΡΙΟΣ',     en: 'Aries',       glyph: '♈' },
+        { greek: 'ΤΑΥΡΟΣ',    en: 'Taurus',      glyph: '♉' },
+        { greek: 'ΔΙΔΥΜΟΙ',   en: 'Gemini',      glyph: '♊' },
+        { greek: 'ΚΑΡΚΙΝΟΣ',  en: 'Cancer',      glyph: '♋' },
+        { greek: 'ΛΕΩΝ',      en: 'Leo',         glyph: '♌' },
+        { greek: 'ΠΑΡΘΕΝΟΣ',  en: 'Virgo',       glyph: '♍' },
+        { greek: 'ΧΗΛΑΙ',     en: 'Libra',       glyph: '♎' },
+        { greek: 'ΣΚΟΡΠΙΟΣ',  en: 'Scorpio',     glyph: '♏' },
+        { greek: 'ΤΟΞΟΤΗΣ',   en: 'Sagittarius', glyph: '♐' },
+        { greek: 'ΑΙΓΟΚΕΡΩΣ', en: 'Capricorn',   glyph: '♑' },
+        { greek: 'ΥΔΡΟΧΟΟΣ',  en: 'Aquarius',    glyph: '♒' },
+        { greek: 'ΙΧΘΥΕΣ',    en: 'Pisces',      glyph: '♓' },
+      ];
+
+      // Comprehensive Component Identification Registry (both dials + Fig. 6 layers)
+      const COMPONENTS = {
+        frame: {
+          name: 'Stationary Frame Plate',
+          badge: 'Base Structure',
+          artifact: false,
+          meta: 'Rear Plate · 0 rev/yr (Stationary)',
+          desc: 'Bronze structural baseplate anchoring the central fixed spindle and the stationary 51-tooth gear.',
+        },
+        casing: {
+          name: 'Antikythera Bronze & Timber Housing',
+          badge: '3D Machine Exterior',
+          artifact: false,
+          meta: 'Shoebox Frame · 4 Corner Pillars · Click gears to enter',
+          desc: 'Reconstructed Hellenistic instrument box enclosing the ~9.7 mm front Cosmos gearwork between rear frame and front dial plate.',
+        },
+        crank: {
+          name: 'Side Hand Crank & Crown Wheel (a1)',
+          badge: 'Surviving Fragment A',
+          artifact: true,
+          meta: '48-tooth contrate gear · 4.67 turns/yr',
+          desc: 'Right-hand input crank driving contrate (crown) gear a1 at 90° into the 224-tooth main drive wheel b1.',
+        },
+        b1: {
+          name: 'Main Drive Wheel (b1 · Fragment A)',
+          badge: 'Surviving Artifact',
+          artifact: true,
+          meta: '224 teeth (est. 223–224) · +1.000 rev/yr',
+          desc: 'Four-spoked annual bronze wheel rotating clockwise once per tropical year; carries the epicyclic Venus gearwork.',
+        },
+        sunAxis: {
+          name: 'Mean Sun Reference Axis (Ἥλιος)',
+          badge: 'UCL Reconstruction',
+          artifact: false,
+          meta: 'Fixed to b1 · +0.986°/day',
+          desc: 'Radial Mean Sun line carried directly by b1; Venus’s epicycle center (C63) rides along this axis.',
+        },
+        g51: {
+          name: 'Fixed Central Gear (51t)',
+          badge: 'UCL Fig. 3e/3f',
+          artifact: false,
+          meta: '51 teeth (3×17) · Layer 1 · Stationary',
+          desc: 'Bolted to the stationary frame (shared with Mercury in UCL’s 69-gear model). Forces gear 44 to roll around it as b1 turns.',
+        },
+        g44: {
+          name: 'Driven Compound Gear (44t)',
+          badge: 'UCL Fig. 3f/S23',
+          artifact: false,
+          meta: '44 teeth (4×11) · Layer 1 · +51/44 rev/yr rel. b1',
+          desc: 'Carried on b1 while meshing with fixed gear 51; supplies the factor 11 required for Venus’s 462-year cycle.',
+        },
+        g34: {
+          name: 'Compound Pinion (34t)',
+          badge: 'UCL Fig. 3f/S23',
+          artifact: false,
+          meta: '34 teeth (2×17) · Layer 2 · +51/44 rev/yr rel. b1',
+          desc: 'Coaxially riveted to gear 44 (+); supplies the second factor of 17 so 51 × 34 = 6 × 289.',
+        },
+        g26: {
+          name: 'Reversing Idler Gear (26t)',
+          badge: 'UCL Fig. 3f/S23',
+          artifact: false,
+          meta: '26 teeth · Layer 2 · −867/572 rev/yr rel. b1',
+          desc: 'Idler between 34 and 63: cancels out of the gear ratio while reversing gear 63 back to clockwise (prograde) epicyclic rotation.',
+        },
+        g63: {
+          name: 'Fragment D Epicyclic Gear (r1 · 63t)',
+          badge: 'Surviving Artifact',
+          artifact: true,
+          meta: '63 teeth (9×7) · Layer 2 · +289/462 rev/yr rel. b1',
+          desc: 'Surviving 63-tooth gear preserved in Fragment D; anchors the 289/462 Venus period relation and carries the offset driving pin.',
+        },
+        pin: {
+          name: 'Epicyclic Driving Pin',
+          badge: 'UCL Fig. 3c/S23',
+          artifact: false,
+          meta: 'Offset r/R = 0.7233 · Max elong. ±46.3°',
+          desc: 'Projecting bronze pin on gear 63 sliding inside the slotted arm. When it passes inside C63 near inferior conjunction, it forces the arm backward.',
+        },
+        slot: {
+          name: 'Slotted Follower Arm',
+          badge: 'UCL Fig. 3c/S23',
+          artifact: false,
+          meta: 'Layer 3 · Pivoted on central axis',
+          desc: 'Translates the pin’s circular epicycle into variable zodiacal longitude—pausing at Stations S₁/S₂ and reversing during retrograde.',
+        },
+        tube: {
+          name: 'Nested Coaxial Tube (Venus Shaft)',
+          badge: 'UCL Fig. 6',
+          artifact: false,
+          meta: 'Layer 3 → Front Dial · Coaxial sleeve',
+          desc: 'Concentric bronze tube carrying the slotted arm’s variable rotation forward through the front plate to Venus’s display ring.',
+        },
+        earth: {
+          name: 'Central Earth Boss (Γῆ)',
+          badge: 'Geocentric Center',
+          artifact: false,
+          meta: 'Front Cosmos Dial · Fixed Origin',
+          desc: 'Represents Earth at the center of the ancient Greek geocentric Cosmos; all nested planetary tubes rotate concentrically around it.',
+        },
+        sunRing: {
+          name: 'Mean Sun Ring (Fig. 6)',
+          badge: 'UCL Fig. 6',
+          artifact: false,
+          meta: 'Coaxial Ring · +0.9856°/day',
+          desc: 'Concentric bronze ring driven directly by b1 at 1 revolution per tropical year.',
+        },
+        sunOrb: {
+          name: 'Mean Sun Golden Orb (Ἥλιος)',
+          badge: 'Front Dial Marker',
+          artifact: false,
+          meta: 'Mean Solar Longitude · Steady clockwise',
+          desc: 'Golden marker sphere indicating the Mean Sun’s steady progress through the zodiac; Venus stays within ±46.3° of it.',
+        },
+        venusRing: {
+          name: 'Venus Display Ring (Fig. 6)',
+          badge: 'UCL Fig. 6',
+          artifact: false,
+          meta: 'Driven by Venus Nested Coaxial Tube',
+          desc: 'Concentric front ring rotated by Venus’s coaxial tube; briefly reverses counterclockwise during inferior conjunction.',
+        },
+        venusBead: {
+          name: 'Venus Lapis-Lazuli Bead (Ἀφροδίτη)',
+          badge: 'Front Dial Marker',
+          artifact: false,
+          meta: 'Apparent Venus Position · Retrogrades ~42d',
+          desc: 'Azure stone marker bead (UCL Fig. 6) with pointer needle reading Venus’s apparent longitude on the Greek zodiac scale.',
+        },
+        retroTrail: {
+          name: 'Apparent Retrograde Loop Track',
+          badge: 'Live Path Trace',
+          artifact: false,
+          meta: '42.15 days · −16.15° backward sweep',
+          desc: 'Records Venus’s path along the zodiac: azure for prograde (↻), stepped crimson for retrograde (↺), amber diamonds at S₁ & S₂.',
+        },
+        zodiacRing: {
+          name: 'Clockwise Greek Zodiac Ring',
+          badge: 'Surviving Inscription',
+          artifact: true,
+          meta: '360° Scale · 12 Signs (incl. ΧΗΛΑΙ)',
+          desc: 'Authentic clockwise Hellenistic zodiac dial on the front plate (note ΧΗΛΑΙ “Claws” for modern Libra).',
+        },
+      };
+
+      // =========================================================================
+      // 2. SIMULATION & CAMERA STATE
+      // =========================================================================
+      const state = {
+        tYears: 0,
+        playing: false,
+        speed: 0.5,
+        frameMode: 'mech',          // 'mech' | 'b1'
+        dragMode: 'turn',           // 'turn' | 'orbit'
+        showVectors: true,
+        showLayers: false,
+        fineScrub: false,
+        gearOpacity: 1.0,           // 0.30 .. 1.00 (semitransparency / X-Ray)
+        selectedComp: null,         // clicked/locked component ID
+        hoveredComp: null,          // mouseover component ID
+        hoveredZodiacSign: null,    // index 0..11 when hovering zodiac ring
+        hasInteracted: false,
+        knurlOffset: 0,
+        trail: [],
+        // 3D Camera for Base Machine — opens in 3D Machine view; clicking gears smoothly moves closer!
+        viewMode: 'machine3d',      // 'machine3d' | 'closeup' | 'stack'
+        cam: {
+          zoom: 0.86,
+          targetZoom: 0.86,
+          tilt: (44 * Math.PI) / 180,
+          targetTilt: (44 * Math.PI) / 180,
+          yaw: (-22 * Math.PI) / 180,
+          targetYaw: (-22 * Math.PI) / 180,
+          housing: 1.0,             // 1.0 = full 3D casing/crank/front bezel, 0.0 = unobstructed close-up gears
+          targetHousing: 1.0,
+          panX: 0,
+          panY: 0,
+          targetPanX: 0,
+          targetPanY: 0,
+        },
+      };
+
+      function evalKinematics(tYears) {
+        const thetaB1 = START_MEAN_SUN_RAD + TAU * tYears;
+        const alpha = START_ALPHA_RAD + TAU * SYNODIC_RATIO * tYears;
+
+        const rel51 = THETA_51_0 - TAU * tYears;
+        const rel44 = THETA_44_0 + (Z_51 / Z_44) * TAU * tYears;
+        const rel34 = THETA_34_0 + (Z_51 / Z_44) * TAU * tYears;
+        const rel26 = THETA_26_0 - (Z_51 / Z_44) * (Z_34 / Z_26) * TAU * tYears;
+        const rel63 = THETA_63_0 + SYNODIC_RATIO * TAU * tYears;
+
+        const px = R_DEFERENT + R_PIN * Math.cos(alpha);
+        const py = R_PIN * Math.sin(alpha);
+        const pinRadiusFromO = Math.hypot(px, py);
+
+        const delta = Math.atan2(py, px);
+        const lambdaVenus = thetaB1 + delta;
+
+        const dDeltaDAlpha =
+          (R_PIN * (R_DEFERENT * Math.cos(alpha) + R_PIN)) /
+          (R_DEFERENT * R_DEFERENT + R_PIN * R_PIN + 2 * R_DEFERENT * R_PIN * Math.cos(alpha));
+        const omegaVenusRevYr = 1 + SYNODIC_RATIO * dDeltaDAlpha;
+        const velDegPerDay = (omegaVenusRevYr * 360) / TROPICAL_YEAR_DAYS;
+
+        const alphaMod = ((alpha % TAU) + TAU) % TAU;
+        const isStationary = Math.abs(velDegPerDay) < 0.045;
+        const isRetrograde = velDegPerDay < 0;
+
+        const vCarryLocal = { x: -py, y: px };
+        const vEpiLocal = {
+          x: -SYNODIC_RATIO * R_PIN * Math.sin(alpha),
+          y: SYNODIC_RATIO * R_PIN * Math.cos(alpha),
+        };
+
+        return {
+          tYears,
+          days: tYears * TROPICAL_YEAR_DAYS,
+          thetaB1,
+          alpha,
+          alphaMod,
+          rel51, rel44, rel34, rel26, rel63,
+          px, py, pinRadiusFromO,
+          delta,
+          lambdaVenus,
+          omegaVenusRevYr,
+          velDegPerDay,
+          isStationary,
+          isRetrograde,
+          vCarryLocal,
+          vEpiLocal,
+        };
+      }
+
+      const MAX_TRAIL_POINTS = 650;
+      const TRAIL_STEP_YEARS = 1.5 / TROPICAL_YEAR_DAYS;
+
+      function resetTrail(seedBackDays = 75) {
+        state.trail = [];
+        const startT = state.tYears - seedBackDays / TROPICAL_YEAR_DAYS;
+        const steps = Math.max(12, Math.ceil((state.tYears - startT) / TRAIL_STEP_YEARS));
+        for (let i = 0; i <= steps; i++) {
+          const tt = startT + ((state.tYears - startT) * i) / steps;
+          const k = evalKinematics(tt);
+          state.trail.push({ t: tt, lam: k.lambdaVenus, retro: k.isRetrograde, vel: k.velDegPerDay });
+        }
+      }
+
+      function advanceTime(newTYears) {
+        const oldT = state.tYears;
+        const diff = newTYears - oldT;
+        if (Math.abs(diff) < 1e-9) return;
+        state.tYears = newTYears;
+        state.knurlOffset += diff * 1800;
+
+        const steps = Math.min(80, Math.max(1, Math.ceil(Math.abs(diff) / TRAIL_STEP_YEARS)));
+        for (let i = 1; i <= steps; i++) {
+          const tt = oldT + (diff * i) / steps;
+          const k = evalKinematics(tt);
+          state.trail.push({ t: tt, lam: k.lambdaVenus, retro: k.isRetrograde, vel: k.velDegPerDay });
+        }
+        if (state.trail.length > MAX_TRAIL_POINTS) {
+          state.trail.splice(0, state.trail.length - MAX_TRAIL_POINTS);
+        }
+      }
+
+      function jumpToSynodicAngle(targetAlphaMod, seedDays = 45) {
+        const kNow = evalKinematics(state.tYears);
+        let dAlpha = targetAlphaMod - kNow.alphaMod;
+        if (dAlpha > Math.PI) dAlpha -= TAU;
+        if (dAlpha < -Math.PI) dAlpha += TAU;
+        state.tYears += dAlpha / (TAU * SYNODIC_RATIO);
+        resetTrail(seedDays);
+      }
+
+      // =========================================================================
+      // 3. CANVAS SETUP, HIDPI SCALING & 3D PROJECTION ENGINE
+      // =========================================================================
+      const gearCanvas = document.getElementById('gearCanvas');
+      const zodiacCanvas = document.getElementById('zodiacCanvas');
+      const layersCanvas = document.getElementById('layersCanvas');
+      const gearCtx = gearCanvas.getContext('2d');
+      const zodiacCtx = zodiacCanvas.getContext('2d');
+      const layersCtx = layersCanvas.getContext('2d');
+
+      const canvasMetrics = {
+        gear: { w: 400, h: 400, cx: 200, cy: 200, baseScale: 1.4 },
+        zodiac: { w: 400, h: 400, cx: 200, cy: 200, radius: 160 },
+        layers: { w: 800, h: 120 },
+      };
+
+      function resizeCanvas(canvas, ctx) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const w = Math.max(10, Math.round(rect.width));
+        const h = Math.max(10, Math.round(rect.height));
+        const targetW = Math.round(w * dpr);
+        const targetH = Math.round(h * dpr);
+        const changed = canvas.width !== targetW || canvas.height !== targetH;
+        if (changed) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w, h, changed };
+      }
+
+      function resizeAll(repaint = true) {
+        const g = resizeCanvas(gearCanvas, gearCtx);
+        canvasMetrics.gear = {
+          w: g.w,
+          h: g.h,
+          cx: g.w / 2,
+          cy: g.h / 2,
+          baseScale: (Math.min(g.w, g.h) * 0.445) / (R_B1 + 6),
+        };
+
+        const z = resizeCanvas(zodiacCanvas, zodiacCtx);
+        canvasMetrics.zodiac = {
+          w: z.w,
+          h: z.h,
+          cx: z.w / 2,
+          cy: z.h / 2,
+          radius: Math.min(z.w, z.h) * 0.455,
+        };
+
+        let lChanged = false;
+        if (state.showLayers) {
+          const l = resizeCanvas(layersCanvas, layersCtx);
+          canvasMetrics.layers = l;
+          lChanged = l.changed;
+        }
+
+        // Immediately repaint on resize so the canvas never flashes blank for a frame
+        if (repaint && (g.changed || z.changed || lChanged)) {
+          const k = evalKinematics(state.tYears);
+          renderGearCanvas(k);
+          renderZodiacCanvas(k);
+          if (state.showLayers) renderLayersCanvas(k);
+        }
+      }
+
+      const ro = new ResizeObserver(() => resizeAll());
+      ro.observe(gearCanvas.parentElement);
+      ro.observe(zodiacCanvas.parentElement);
+      ro.observe(layersCanvas);
+
+      // 3D Projection from machine space (x, y, z in tooth-units) to screen (sx, sy)
+      function project3D(mx, my, mz) {
+        const { cx, cy, baseScale } = canvasMetrics.gear;
+        const { zoom, tilt, yaw, panX, panY } = state.cam;
+
+        // Slightly boost Z-spread when tilted or semitransparent so layers separate legibly
+        const spreadBoost = 1 + Math.sin(tilt) * 0.55 + (1 - state.gearOpacity) * 0.35;
+        const zScaled = mz * spreadBoost;
+
+        // 1. Rotate around Z by camera yaw
+        const cyaw = Math.cos(yaw);
+        const syaw = Math.sin(yaw);
+        const rx = mx * cyaw - my * syaw;
+        const ry = mx * syaw + my * cyaw;
+
+        // 2. Tilt around X-axis (0 = looking straight down +Z toward XY plane)
+        const ct = Math.cos(tilt);
+        const st = Math.sin(tilt);
+        const yTilted = ry * ct - zScaled * st;
+        const zCam = ry * st + zScaled * ct;
+
+        // 3. Gentle architectural perspective (nearly orthographic at tilt=0, natural depth when tilted)
+        const perspDist = 780;
+        const pFactor = tilt > 0.01 ? perspDist / Math.max(180, perspDist - zCam) : 1.0;
+        const s = baseScale * zoom * pFactor;
+
+        return {
+          x: cx + panX + rx * s,
+          y: cy + panY + yTilted * s,
+          s,
+          zCam,
+        };
+      }
+
+      // Hit-test utilities (exact 2D point-in-polygon for projected 3D shapes!)
+      function pointInPolygon(px, py, pts) {
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const xi = pts[i].x, yi = pts[i].y;
+          const xj = pts[j].x, yj = pts[j].y;
+          const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function makeProjectedCirclePoly(mx, my, mz, radius, segs = 28) {
+        const pts = [];
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * TAU;
+          pts.push(project3D(mx + radius * Math.cos(a), my + radius * Math.sin(a), mz));
+        }
+        return pts;
+      }
+
+      // =========================================================================
+      // 4. PROCEDURAL 3D-PROJECTED ANCIENT BRONZE GEAR & DIAL RENDERING
+      // =========================================================================
+      function isCompActive(id) {
+        return state.selectedComp === id || state.hoveredComp === id;
+      }
+
+      // Draw a 3D-projected Antikythera triangular-toothed bronze gear with thickness & semitransparency!
+      function drawGear3D(ctx, opts) {
+        const {
+          id, mx, my, mz, teeth, angle,
+          thickness = 3.2,
+          fillInner, fillOuter, sideColor = '#312310', strokeColor,
+          spokes = 0,
+          rimRatio = 0.85,
+          hubRatio = 0.22,
+          fixedBolts = false,
+          label = '',
+          verdigrisTint = false,
+        } = opts;
+
+        const rPitch = teeth / 2;
+        const addendum = 0.56;
+        const dedendum = 0.62;
+        const rTip = rPitch + addendum;
+        const rRoot = Math.max(2, rPitch - dedendum);
+
+        const active = isCompActive(id);
+        const dimOthers = (state.selectedComp || state.hoveredComp) && !active && state.gearOpacity < 0.99;
+        const effAlpha = active
+          ? Math.min(1, state.gearOpacity + 0.28)
+          : Math.max(0.24, state.gearOpacity * (dimOthers ? 0.78 : 1.0));
+
+        const zTop = mz + thickness * 0.5;
+        const zBot = mz - thickness * 0.5;
+        const step = TAU / teeth;
+        const tipHalf = step * 0.08;
+        const rootHalf = step * 0.09;
+
+        // Helper to trace exact triangular tooth path on plane zPlane
+        function traceGearPath(zPlane) {
+          ctx.beginPath();
+          for (let k = 0; k < teeth; k++) {
+            const aTip = angle + k * step;
+            const aRoot = aTip + step * 0.5;
+            const p1 = project3D(mx + rTip * Math.cos(aTip - tipHalf), my + rTip * Math.sin(aTip - tipHalf), zPlane);
+            const p2 = project3D(mx + rTip * Math.cos(aTip + tipHalf), my + rTip * Math.sin(aTip + tipHalf), zPlane);
+            const p3 = project3D(mx + rRoot * Math.cos(aRoot - rootHalf), my + rRoot * Math.sin(aRoot - rootHalf), zPlane);
+            const p4 = project3D(mx + rRoot * Math.cos(aRoot + rootHalf), my + rRoot * Math.sin(aRoot + rootHalf), zPlane);
+            if (k === 0) ctx.moveTo(p1.x, p1.y);
+            else ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.lineTo(p4.x, p4.y);
+          }
+          ctx.closePath();
+
+          // Cut out spoke windows cleanly in 3D projection
+          if (spokes > 0) {
+            const rOuterCut = rRoot * rimRatio;
+            const rInnerCut = rRoot * hubRatio;
+            const spokeHalf = Math.max(0.11, 0.24 / (spokes / 4));
+            const arcSteps = 12;
+            for (let s = 0; s < spokes; s++) {
+              const a0 = angle + (s * TAU) / spokes + spokeHalf;
+              const a1 = angle + ((s + 1) * TAU) / spokes - spokeHalf;
+              if (a1 > a0 + 0.06) {
+                for (let j = 0; j <= arcSteps; j++) {
+                  const a = a0 + ((a1 - a0) * j) / arcSteps;
+                  const p = project3D(mx + rOuterCut * Math.cos(a), my + rOuterCut * Math.sin(a), zPlane);
+                  if (j === 0) ctx.moveTo(p.x, p.y);
+                  else ctx.lineTo(p.x, p.y);
+                }
+                for (let j = arcSteps; j >= 0; j--) {
+                  const a = a0 + ((a1 - a0) * j) / arcSteps;
+                  const p = project3D(mx + rInnerCut * Math.cos(a), my + rInnerCut * Math.sin(a), zPlane);
+                  ctx.lineTo(p.x, p.y);
+                }
+                ctx.closePath();
+              }
+            }
+          }
+        }
+
+        const cTop = project3D(mx, my, zTop);
+
+        ctx.save();
+        ctx.globalAlpha = effAlpha;
+
+        // 1. Solid 3D bottom extrusion face when tilted so gear has real physical bronze thickness
+        if (state.cam.tilt > 0.05) {
+          traceGearPath(zBot);
+          ctx.fillStyle = sideColor;
+          ctx.fill('evenodd');
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+
+        // 2. Top machined bronze face
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 9;
+        ctx.shadowOffsetY = 3;
+        traceGearPath(zTop);
+
+        const rScreen = rTip * cTop.s;
+        const grad = ctx.createRadialGradient(
+          cTop.x - rScreen * 0.22,
+          cTop.y - rScreen * 0.22,
+          rScreen * 0.08,
+          cTop.x,
+          cTop.y,
+          Math.max(4, rScreen)
+        );
+        grad.addColorStop(0, fillInner);
+        grad.addColorStop(0.72, fillOuter);
+        grad.addColorStop(1, '#3b2b15');
+        ctx.fillStyle = grad;
+        ctx.fill('evenodd');
+        ctx.restore();
+
+        // Crisp tooth outline (brighter in X-Ray mode so overlapping teeth stay razor-sharp!)
+        ctx.strokeStyle = active ? '#ffe8a8' : strokeColor;
+        ctx.lineWidth = active ? 2.0 : (state.gearOpacity < 0.75 ? 1.25 : 0.9);
+        ctx.stroke();
+
+        // Pitch circle hairline (enhanced during X-Ray inspection!)
+        const pitchPts = makeProjectedCirclePoly(mx, my, zTop, rPitch, 40);
+        ctx.beginPath();
+        pitchPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.strokeStyle = active
+          ? 'rgba(255, 232, 168, 0.65)'
+          : (state.gearOpacity < 0.75 ? 'rgba(255, 232, 185, 0.34)' : 'rgba(255, 232, 185, 0.14)');
+        ctx.lineWidth = active ? 1.2 : 0.8;
+        ctx.stroke();
+
+        // Lathe rings & reference spoke line for non-spoked gears
+        if (spokes === 0) {
+          const groovePts = makeProjectedCirclePoly(mx, my, zTop, rRoot * 0.76, 32);
+          ctx.beginPath();
+          groovePts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.strokeStyle = verdigrisTint ? 'rgba(83, 199, 167, 0.34)' : 'rgba(255, 224, 170, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Spin index spoke
+          const pEnd = project3D(mx + rRoot * 0.76 * Math.cos(angle), my + rRoot * 0.76 * Math.sin(angle), zTop);
+          ctx.beginPath();
+          ctx.moveTo(cTop.x, cTop.y);
+          ctx.lineTo(pEnd.x, pEnd.y);
+          ctx.strokeStyle = verdigrisTint ? 'rgba(145, 242, 215, 0.44)' : 'rgba(255, 228, 175, 0.32)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Fixed frame anchor bolts on stationary 51-tooth gear
+        if (fixedBolts) {
+          for (let i = 0; i < 4; i++) {
+            const ba = angle + (i * Math.PI) / 2 + Math.PI / 4;
+            const bp = project3D(mx + rRoot * 0.58 * Math.cos(ba), my + rRoot * 0.58 * Math.sin(ba), zTop);
+            ctx.beginPath();
+            ctx.arc(bp.x, bp.y, Math.max(2.2, bp.s * 1.9), 0, TAU);
+            ctx.fillStyle = '#252b36';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(235, 208, 155, 0.6)';
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+        }
+
+        // Central arbor boss
+        const arborR = Math.max(2.5, Math.min(5.8, rRoot * 0.16 * cTop.s));
+        ctx.beginPath();
+        ctx.arc(cTop.x, cTop.y, arborR, 0, TAU);
+        ctx.fillStyle = '#1b1f29';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(235, 208, 155, 0.72)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Highlight halo when hovered or clicked
+        if (active) {
+          const haloPts = makeProjectedCirclePoly(mx, my, zTop, rTip + 2.5, 44);
+          ctx.save();
+          ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          haloPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.strokeStyle = verdigrisTint ? '#8ef5d9' : '#ffe3a3';
+          ctx.lineWidth = 2.1;
+          ctx.setLineDash([5, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        // Upright engraved tooth badge
+        if (label) {
+          ctx.save();
+          ctx.globalAlpha = 0.96;
+          const fontSize = Math.max(9.5, Math.min(13, cTop.s * 6.8));
+          ctx.font = `600 ${fontSize}px ui-monospace, Menlo, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const offX = teeth === 63 ? -rRoot * 0.36 : 0;
+          const offY = teeth === 51 ? -rRoot * 0.56 : 0;
+          const lp = project3D(mx + offX, my + offY, zTop + 1);
+          const tw = ctx.measureText(label).width + 8;
+          ctx.fillStyle = 'rgba(9, 12, 18, 0.78)';
+          ctx.beginPath();
+          ctx.roundRect(lp.x - tw / 2, lp.y - fontSize * 0.64, tw, fontSize * 1.28, 4);
+          ctx.fill();
+          ctx.fillStyle = verdigrisTint ? '#91f2d7' : '#f7dda5';
+          ctx.fillText(label, lp.x, lp.y + 0.5);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // Draw a 3D vertical bronze/sapphire shaft connecting z0 to z1 at machine coords (mx, my)
+      function drawShaft3D(ctx, mx, my, z0, z1, radiusUnits, color, strokeColor) {
+        const p0 = project3D(mx, my, z0);
+        const p1 = project3D(mx, my, z1);
+        const w = Math.max(3, radiusUnits * 2 * ((p0.s + p1.s) * 0.5));
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(p1.x, p1.y, w * 0.5, 0, TAU);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCurvedArrow(ctx, cx, cy, r, startA, endA, color, lineWidth = 2) {
+        const ccw = endA < startA;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, startA, endA, ccw);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        const tx = cx + r * Math.cos(endA);
+        const ty = cy + r * Math.sin(endA);
+        const tangent = endA + (ccw ? -Math.PI / 2 : Math.PI / 2);
+        const head = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx - head * Math.cos(tangent - 0.5), ty - head * Math.sin(tangent - 0.5));
+        ctx.lineTo(tx - head * Math.cos(tangent + 0.5), ty - head * Math.sin(tangent + 0.5));
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawVectorArrow(ctx, x0, y0, x1, y1, color, label = '') {
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        if (Math.hypot(dx, dy) < 4) return;
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+
+        const head = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - head * Math.cos(ang - 0.45), y1 - head * Math.sin(ang - 0.45));
+        ctx.lineTo(x1 - head * Math.cos(ang + 0.45), y1 - head * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+
+        if (label) {
+          ctx.font = '600 10px ui-monospace, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const lx = x1 + 13 * Math.cos(ang);
+          const ly = y1 + 13 * Math.sin(ang);
+          const w = ctx.measureText(label).width + 6;
+          ctx.fillStyle = 'rgba(9,12,18,0.84)';
+          ctx.fillRect(lx - w / 2, ly - 7, w, 14);
+          ctx.fillStyle = color;
+          ctx.fillText(label, lx, ly);
+        }
+        ctx.restore();
+      }
+
+      // ── Render Left Canvas: 3D-Projected Base Machine ─────────
+      let gearHitRegions = []; // Front-to-back exact projected hit polygons!
+
+      function renderGearCanvas(k) {
+        const { w, h } = canvasMetrics.gear;
+        const ctx = gearCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.min(w, h) * 0.55);
+        bg.addColorStop(0, 'rgba(196, 151, 82, 0.09)');
+        bg.addColorStop(0.7, 'rgba(18, 22, 31, 0.02)');
+        bg.addColorStop(1, 'rgba(6, 8, 12, 0.42)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const viewRot = state.frameMode === 'mech' ? k.thetaB1 : 0;
+        const g51Angle = state.frameMode === 'mech' ? THETA_51_0 : k.rel51;
+
+        function rotLocal(pt) {
+          const c = Math.cos(viewRot);
+          const s = Math.sin(viewRot);
+          return { x: pt.x * c - pt.y * s, y: pt.x * s + pt.y * c };
+        }
+
+        const w44 = rotLocal(C44);
+        const w26 = rotLocal(C26);
+        const w63 = rotLocal(C63);
+        const wPin = rotLocal({ x: k.px, y: k.py });
+        const wSunRim = rotLocal({ x: R_B1 - 6, y: 0 });
+
+        // 0. 3D ANTIKYTHERA MACHINE HOUSING — BACK BOX, SIDE WALLS & REAR PILLARS (fades smoothly as you move closer!)
+        const hAlpha = state.cam.housing;
+        const BX = 132;
+        const BY = 134;
+        const Z_BOX_BACK = -30;
+        const Z_BOX_FRONT = 44;
+        let casingHitPoly = null;
+        let crankHitCircle = null;
+
+        if (hAlpha > 0.015) {
+          const backCorners = [
+            project3D(-BX, -BY, Z_BOX_BACK),
+            project3D(BX, -BY, Z_BOX_BACK),
+            project3D(BX, BY, Z_BOX_BACK),
+            project3D(-BX, BY, Z_BOX_BACK),
+          ];
+          const frontCorners = [
+            project3D(-BX, -BY, Z_BOX_FRONT),
+            project3D(BX, -BY, Z_BOX_FRONT),
+            project3D(BX, BY, Z_BOX_FRONT),
+            project3D(-BX, BY, Z_BOX_FRONT),
+          ];
+          casingHitPoly = backCorners;
+
+          ctx.save();
+          ctx.globalAlpha = hAlpha;
+
+          // Warm cedar-and-bronze rear case baseplate
+          ctx.beginPath();
+          backCorners.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          const boxGrad = ctx.createLinearGradient(backCorners[0].x, backCorners[0].y, backCorners[2].x, backCorners[2].y);
+          boxGrad.addColorStop(0, 'rgba(54, 38, 22, 0.88)');
+          boxGrad.addColorStop(0.5, 'rgba(34, 24, 15, 0.92)');
+          boxGrad.addColorStop(1, 'rgba(20, 14, 9, 0.94)');
+          ctx.fillStyle = boxGrad;
+          ctx.fill();
+          ctx.strokeStyle = isCompActive('casing') ? '#ffe8a8' : 'rgba(212, 175, 110, 0.42)';
+          ctx.lineWidth = isCompActive('casing') ? 2.2 : 1.4;
+          ctx.stroke();
+
+          // Subtle translucent rear/side casing walls (edges facing back)
+          const walls = [
+            [0, 1], [1, 2], [2, 3], [3, 0],
+          ];
+          for (const [i, j] of walls) {
+            const avgZ = (backCorners[i].zCam + backCorners[j].zCam) * 0.5;
+            if (avgZ < 0) {
+              ctx.beginPath();
+              ctx.moveTo(backCorners[i].x, backCorners[i].y);
+              ctx.lineTo(backCorners[j].x, backCorners[j].y);
+              ctx.lineTo(frontCorners[j].x, frontCorners[j].y);
+              ctx.lineTo(frontCorners[i].x, frontCorners[i].y);
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(42, 30, 18, 0.36)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(212, 175, 110, 0.22)';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+
+          // 4 Structural Bronze Corner Pillars (back-to-front)
+          const pillarCoords = [
+            [-BX + 8, -BY + 8],
+            [BX - 8, -BY + 8],
+            [BX - 8, BY - 8],
+            [-BX + 8, BY - 8],
+          ];
+          for (const [px, py] of pillarCoords) {
+            drawShaft3D(ctx, px, py, Z_BOX_BACK, Z_BOX_FRONT, 3.6, '#6e5229', 'rgba(235, 208, 155, 0.65)');
+          }
+
+          // Side Hand Crank & 48-tooth Contrate/Crown Wheel a1 meshing with b1 on the right wall!
+          const crankAngle = k.thetaB1 * (Z_B1 / 48); // 4.67 turns/year
+          const pCrownIn = project3D(R_B1 + 2, 0, Z_LAYER.b1);
+          const pCrankWall = project3D(BX + 2, 0, Z_LAYER.b1);
+          const pCrankOut = project3D(BX + 24, 0, Z_LAYER.b1);
+          const crankArmLen = 22;
+          const handleY = Math.cos(crankAngle) * crankArmLen;
+          const handleZ = Z_LAYER.b1 + Math.sin(crankAngle) * crankArmLen;
+          const pHandleBase = project3D(BX + 24, handleY, handleZ);
+          const pHandleKnob = project3D(BX + 42, handleY, handleZ);
+          crankHitCircle = { x: pCrankOut.x, y: pCrankOut.y, r: Math.max(18, pCrankOut.s * 24) };
+
+          const crankActive = isCompActive('crank');
+          // Crown gear a1 hub disc at b1 rim
+          ctx.beginPath();
+          ctx.ellipse(pCrownIn.x, pCrownIn.y, Math.max(4, pCrownIn.s * 3.8), Math.max(9, pCrownIn.s * 12), 0, 0, TAU);
+          ctx.fillStyle = '#9c7338';
+          ctx.fill();
+          ctx.strokeStyle = crankActive ? '#ffe8a8' : '#e6c182';
+          ctx.lineWidth = crankActive ? 2 : 1.2;
+          ctx.stroke();
+
+          // Horizontal crank shaft extending through casing wall
+          ctx.beginPath();
+          ctx.moveTo(pCrownIn.x, pCrownIn.y);
+          ctx.lineTo(pCrankOut.x, pCrankOut.y);
+          ctx.strokeStyle = crankActive ? '#ffe8a8' : '#c99b52';
+          ctx.lineWidth = Math.max(3.5, pCrankOut.s * 3.6);
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Revolving crank arm & wooden grip knob
+          ctx.beginPath();
+          ctx.moveTo(pCrankOut.x, pCrankOut.y);
+          ctx.lineTo(pHandleBase.x, pHandleBase.y);
+          ctx.strokeStyle = crankActive ? '#ffe8a8' : '#e0b872';
+          ctx.lineWidth = Math.max(3.2, pCrankOut.s * 3.4);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(pHandleBase.x, pHandleBase.y);
+          ctx.lineTo(pHandleKnob.x, pHandleKnob.y);
+          ctx.strokeStyle = '#7c4c26';
+          ctx.lineWidth = Math.max(5.5, pCrankOut.s * 5.6);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(pHandleKnob.x, pHandleKnob.y, Math.max(4.5, pHandleKnob.s * 4.2), 0, TAU);
+          ctx.fillStyle = '#a86b3a';
+          ctx.fill();
+          ctx.strokeStyle = crankActive ? '#ffffff' : '#ebd09b';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Tiny engraved side label for the hand crank
+          ctx.font = '600 9.5px ui-monospace, Menlo, monospace';
+          ctx.fillStyle = crankActive ? '#fff2cc' : 'rgba(235, 208, 155, 0.78)';
+          ctx.textAlign = 'center';
+          ctx.fillText('a1 crank', pCrankWall.x + 14, pCrankWall.y + 24);
+          ctx.restore();
+        }
+
+        // 0b. STATIONARY FRAME PLATE (Rear z = Z_LAYER.frame)
+        const framePoly = makeProjectedCirclePoly(0, 0, Z_LAYER.frame, R_B1 + 10, 48);
+        ctx.save();
+        ctx.globalAlpha = isCompActive('frame') ? 0.92 : Math.max(0.32, state.gearOpacity * 0.72);
+        ctx.beginPath();
+        framePoly.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(20, 24, 34, 0.65)';
+        ctx.fill();
+        ctx.strokeStyle = isCompActive('frame') ? '#ffe3a3' : 'rgba(212, 175, 110, 0.22)';
+        ctx.lineWidth = isCompActive('frame') ? 2.0 : 1.1;
+        ctx.setLineDash([4, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Central Fixed Frame Post anchoring stationary 51-tooth gear
+        if (state.cam.tilt > 0.05) {
+          drawShaft3D(ctx, 0, 0, Z_LAYER.frame, Z_LAYER.l1, 4.2, '#4c463c', 'rgba(235,208,155,0.5)');
+        }
+
+        // 1. MAIN DRIVE WHEEL b1 (224t, 4 spokes, z = Z_LAYER.b1)
+        drawGear3D(ctx, {
+          id: 'b1',
+          mx: 0, my: 0, mz: Z_LAYER.b1,
+          teeth: Z_B1,
+          angle: viewRot,
+          thickness: 3.6,
+          fillInner: '#6b5028',
+          fillOuter: '#4c381b',
+          sideColor: '#291e0e',
+          strokeColor: 'rgba(231, 196, 136, 0.42)',
+          spokes: 4,
+          rimRatio: 0.87,
+          hubRatio: 0.21,
+        });
+
+        // Mean Sun Reference Axis & Golden Sun Boss on b1
+        const pO_b1 = project3D(0, 0, Z_LAYER.b1 + 2);
+        const pSun_b1 = project3D(wSunRim.x, wSunRim.y, Z_LAYER.b1 + 2);
+        ctx.save();
+        ctx.strokeStyle = isCompActive('sunAxis') ? '#ffe48c' : 'rgba(245, 195, 82, 0.46)';
+        ctx.lineWidth = isCompActive('sunAxis') ? 2.6 : 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pO_b1.x, pO_b1.y);
+        ctx.lineTo(pSun_b1.x, pSun_b1.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(pSun_b1.x, pSun_b1.y, Math.max(4.6, pSun_b1.s * 3.5), 0, TAU);
+        ctx.fillStyle = '#f5c352';
+        ctx.fill();
+        ctx.strokeStyle = isCompActive('sunAxis') ? '#ffffff' : '#1b1409';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // Carrier posts rising from b1 to arbors 44/34, 26, and 63
+        if (state.cam.tilt > 0.05) {
+          drawShaft3D(ctx, w44.x, w44.y, Z_LAYER.b1, Z_LAYER.l1, 2.4, '#8a6835', '#d9b575');
+          drawShaft3D(ctx, w26.x, w26.y, Z_LAYER.b1, Z_LAYER.l2, 2.2, '#8a6835', '#d9b575');
+          drawShaft3D(ctx, w63.x, w63.y, Z_LAYER.b1, Z_LAYER.l2, 2.8, '#53826b', '#8ce8cc');
+        }
+
+        // Carrier bridge bar on b1
+        const p44_b = project3D(w44.x, w44.y, Z_LAYER.b1 + 2);
+        const p26_b = project3D(w26.x, w26.y, Z_LAYER.b1 + 2);
+        const p63_b = project3D(w63.x, w63.y, Z_LAYER.b1 + 2);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.25, state.gearOpacity * 0.55);
+        ctx.strokeStyle = 'rgba(186, 144, 78, 0.55)';
+        ctx.lineWidth = Math.max(4.5, p44_b.s * 4.2);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p44_b.x, p44_b.y);
+        ctx.lineTo(p26_b.x, p26_b.y);
+        ctx.lineTo(p63_b.x, p63_b.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. LAYER 1 (z = Z_LAYER.l1): Fixed 51 & Driven 44
+        drawGear3D(ctx, {
+          id: 'g51',
+          mx: 0, my: 0, mz: Z_LAYER.l1,
+          teeth: Z_51,
+          angle: g51Angle,
+          thickness: 3.4,
+          fillInner: '#786246',
+          fillOuter: '#50412e',
+          sideColor: '#2c2419',
+          strokeColor: 'rgba(235, 208, 155, 0.56)',
+          fixedBolts: true,
+          label: '51',
+        });
+
+        drawGear3D(ctx, {
+          id: 'g44',
+          mx: w44.x, my: w44.y, mz: Z_LAYER.l1,
+          teeth: Z_44,
+          angle: viewRot + k.rel44,
+          thickness: 3.2,
+          fillInner: '#9e753c',
+          fillOuter: '#6e4e22',
+          sideColor: '#362611',
+          strokeColor: 'rgba(235, 208, 155, 0.5)',
+        });
+
+        // Compound shaft riveting gear 44 -> gear 34
+        if (state.cam.tilt > 0.05) {
+          drawShaft3D(ctx, w44.x, w44.y, Z_LAYER.l1, Z_LAYER.l2, 3.2, '#b98b44', '#f2d399');
+        }
+
+        // 3. LAYER 2 (z = Z_LAYER.l2): Compound 34 ~ Idler 26 ~ Fragment D 63
+        drawGear3D(ctx, {
+          id: 'g34',
+          mx: w44.x, my: w44.y, mz: Z_LAYER.l2,
+          teeth: Z_34,
+          angle: viewRot + k.rel34,
+          thickness: 3.2,
+          fillInner: '#cfa158',
+          fillOuter: '#936b2e',
+          sideColor: '#4a3516',
+          strokeColor: 'rgba(255, 224, 165, 0.65)',
+          label: '44+34',
+        });
+
+        drawGear3D(ctx, {
+          id: 'g26',
+          mx: w26.x, my: w26.y, mz: Z_LAYER.l2,
+          teeth: Z_26,
+          angle: viewRot + k.rel26,
+          thickness: 3.2,
+          fillInner: '#d4a253',
+          fillOuter: '#946a2c',
+          sideColor: '#4a3516',
+          strokeColor: 'rgba(255, 224, 165, 0.65)',
+          label: '26',
+        });
+
+        drawGear3D(ctx, {
+          id: 'g63',
+          mx: w63.x, my: w63.y, mz: Z_LAYER.l2,
+          teeth: Z_63,
+          angle: viewRot + k.rel63,
+          thickness: 3.5,
+          fillInner: '#84b99d',
+          fillOuter: '#4c7560',
+          sideColor: '#233b30',
+          strokeColor: 'rgba(138, 232, 200, 0.76)',
+          verdigrisTint: true,
+          label: '63',
+        });
+
+        // Epicycle path & crimson retrograde arc on Layer 2
+        const epiPts = makeProjectedCirclePoly(w63.x, w63.y, Z_LAYER.l2 + 2.2, R_PIN, 48);
+        ctx.save();
+        ctx.beginPath();
+        epiPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.strokeStyle = k.isRetrograde ? 'rgba(255, 118, 86, 0.72)' : 'rgba(124, 194, 255, 0.5)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Crimson retrograde arc on epicycle
+        const retroSegs = 16;
+        ctx.beginPath();
+        for (let i = 0; i <= retroSegs; i++) {
+          const a = viewRot + ALPHA_STAT_1 + ((ALPHA_STAT_2 - ALPHA_STAT_1) * i) / retroSegs;
+          const p = project3D(w63.x + R_PIN * Math.cos(a), w63.y + R_PIN * Math.sin(a), Z_LAYER.l2 + 2.4);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = 'rgba(255, 107, 74, 0.94)';
+        ctx.lineWidth = 3.1;
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. VERTICAL DRIVING PIN rising from Gear 63 (Layer 2) into Slotted Follower Arm (Layer 3)
+        drawShaft3D(
+          ctx,
+          wPin.x,
+          wPin.y,
+          Z_LAYER.l2 + 1.5,
+          Z_LAYER.l3 + 2.0,
+          2.6,
+          k.isRetrograde ? '#ff7959' : '#6cb9ff',
+          '#fff3d6'
+        );
+
+        // 5. LAYER 3 (z = Z_LAYER.l3): Slotted Follower Arm (projected 3D polygon with slot cutout!)
+        const armAngle = state.frameMode === 'mech' ? k.lambdaVenus : k.delta;
+        const slotInner = R_DEFERENT - R_PIN - 3.5;
+        const slotOuter = R_DEFERENT + R_PIN + 5.5;
+        const armOuter = R_B1 - 12;
+        const armHalfW = 5.2;
+        const slotHalfW = 2.1;
+
+        function armPt(lx, ly, lz = Z_LAYER.l3) {
+          const ca = Math.cos(armAngle);
+          const sa = Math.sin(armAngle);
+          return project3D(lx * ca - ly * sa, lx * sa + ly * ca, lz);
+        }
+
+        const armOuterPoly = [
+          armPt(-armHalfW * 1.1, -armHalfW),
+          armPt(slotOuter + armHalfW, -armHalfW),
+          armPt(slotOuter + armHalfW, armHalfW),
+          armPt(-armHalfW * 1.1, armHalfW),
+        ];
+
+        const slotHolePoly = [
+          armPt(slotInner, -slotHalfW),
+          armPt(slotInner, slotHalfW),
+          armPt(slotOuter - 3, slotHalfW),
+          armPt(slotOuter - 3, -slotHalfW),
+        ];
+
+        ctx.save();
+        const slotActive = isCompActive('slot');
+        ctx.globalAlpha = slotActive ? 0.96 : Math.max(0.32, state.gearOpacity * 0.88);
+        ctx.beginPath();
+        armOuterPoly.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        slotHolePoly.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+
+        ctx.fillStyle = k.isRetrograde ? 'rgba(224, 96, 66, 0.52)' : 'rgba(78, 152, 232, 0.44)';
+        ctx.fill('evenodd');
+        ctx.strokeStyle = slotActive
+          ? '#ffe8a8'
+          : (k.isRetrograde ? 'rgba(255, 136, 106, 0.94)' : 'rgba(135, 198, 255, 0.88)');
+        ctx.lineWidth = slotActive ? 2.2 : 1.4;
+        ctx.stroke();
+
+        // Fine Venus output pointer line from slotted arm to rim
+        const pArmEnd = armPt(slotOuter + armHalfW, 0);
+        const pNeedleTip = armPt(armOuter + 3, 0);
+        const pNeedleL = armPt(armOuter - 5, -3.5);
+        const pNeedleR = armPt(armOuter - 5, 3.5);
+        ctx.beginPath();
+        ctx.moveTo(pArmEnd.x, pArmEnd.y);
+        ctx.lineTo(pNeedleTip.x, pNeedleTip.y);
+        ctx.strokeStyle = k.isRetrograde ? '#ff7c5c' : '#7ec2ff';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pNeedleTip.x, pNeedleTip.y);
+        ctx.lineTo(pNeedleL.x, pNeedleL.y);
+        ctx.lineTo(pNeedleR.x, pNeedleR.y);
+        ctx.closePath();
+        ctx.fillStyle = k.isRetrograde ? '#ff7c5c' : '#7ec2ff';
+        ctx.fill();
+        ctx.restore();
+
+        // Driving Pin cap glowing clearly on top of Layer 3 slot
+        const pPinTop = project3D(wPin.x, wPin.y, Z_LAYER.l3 + 2.2);
+        const pinActive = isCompActive('pin');
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pPinTop.x, pPinTop.y, Math.max(4.6, pPinTop.s * 3.5), 0, TAU);
+        ctx.fillStyle = k.isRetrograde ? '#ff7959' : '#6cb9ff';
+        ctx.shadowColor = k.isRetrograde ? 'rgba(255,107,74,0.85)' : 'rgba(90,169,255,0.85)';
+        ctx.shadowBlur = pinActive ? 16 : 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = pinActive ? '#ffe8a8' : '#fff3d6';
+        ctx.lineWidth = pinActive ? 2.4 : 1.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // 6. VELOCITY VECTORS on Driving Pin (projected cleanly on Layer 3!)
+        if (state.showVectors && state.frameMode === 'mech') {
+          const vCarryW = rotLocal(k.vCarryLocal);
+          const vEpiW = rotLocal(k.vEpiLocal);
+          const vScale = 0.85;
+          const pCarryEnd = project3D(wPin.x + vCarryW.x * vScale, wPin.y + vCarryW.y * vScale, Z_LAYER.l3 + 2.5);
+          const pEpiEnd = project3D(wPin.x + vEpiW.x * vScale, wPin.y + vEpiW.y * vScale, Z_LAYER.l3 + 2.5);
+          drawVectorArrow(ctx, pPinTop.x, pPinTop.y, pCarryEnd.x, pCarryEnd.y, 'rgba(245, 195, 82, 0.94)', 'b1');
+          drawVectorArrow(ctx, pPinTop.x, pPinTop.y, pEpiEnd.x, pEpiEnd.y, k.isRetrograde ? '#ff6b4a' : '#65e2bc', 'epicycle');
+        }
+
+        // 7. NESTED COAXIAL TUBE rising from Slotted Arm (z = Z_LAYER.l3 -> Z_LAYER.tube)
+        const tubeActive = isCompActive('tube');
+        drawShaft3D(
+          ctx,
+          0,
+          0,
+          Z_LAYER.l3,
+          Z_LAYER.tube,
+          4.8,
+          k.isRetrograde ? '#4d231d' : '#183050',
+          tubeActive ? '#ffe8a8' : (k.isRetrograde ? '#ff8b6e' : '#7ec2ff')
+        );
+        const pTubeTop = project3D(0, 0, Z_LAYER.tube);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pTubeTop.x, pTubeTop.y, Math.max(6.2, pTubeTop.s * 5.0), 0, TAU);
+        ctx.fillStyle = '#14263d';
+        ctx.fill();
+        ctx.strokeStyle = tubeActive ? '#ffe8a8' : (k.isRetrograde ? '#ff8b6e' : '#7ec2ff');
+        ctx.lineWidth = tubeActive ? 3.0 : 2.3;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(pTubeTop.x, pTubeTop.y, Math.max(2.6, pTubeTop.s * 2.1), 0, TAU);
+        ctx.fillStyle = '#d9b474';
+        ctx.fill();
+        ctx.restore();
+
+        // 7b. 3D FLOATING FRONT DIAL BEZEL & VENUS RING PLANE (visible in 3D Machine mode, fades out when zooming closer!)
+        if (hAlpha > 0.015) {
+          const frontCorners = [
+            project3D(-BX, -BY, Z_BOX_FRONT),
+            project3D(BX, -BY, Z_BOX_FRONT),
+            project3D(BX, BY, Z_BOX_FRONT),
+            project3D(-BX, BY, Z_BOX_FRONT),
+          ];
+          const bezelOuter = makeProjectedCirclePoly(0, 0, Z_BOX_FRONT, 118, 48);
+          const bezelInner = makeProjectedCirclePoly(0, 0, Z_BOX_FRONT, 102, 48);
+
+          ctx.save();
+          ctx.globalAlpha = hAlpha * 0.78;
+
+          // Front brass plate border with circular window over the internal gears
+          ctx.beginPath();
+          frontCorners.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          bezelInner.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(42, 33, 21, 0.34)';
+          ctx.fill('evenodd');
+
+          // Crisp front casing frame rim
+          ctx.beginPath();
+          frontCorners.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.strokeStyle = 'rgba(235, 208, 155, 0.48)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Translucent front zodiac bezel ring
+          ctx.beginPath();
+          bezelOuter.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.strokeStyle = 'rgba(235, 208, 155, 0.52)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.beginPath();
+          bezelInner.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.strokeStyle = 'rgba(235, 208, 155, 0.34)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Live Venus Ring & Lapis Bead riding directly atop the Nested Coaxial Tube on the front dial plane!
+          const vRingPts = makeProjectedCirclePoly(0, 0, Z_BOX_FRONT, 62, 44);
+          ctx.beginPath();
+          vRingPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.strokeStyle = k.isRetrograde ? 'rgba(255, 118, 86, 0.72)' : 'rgba(110, 185, 255, 0.68)';
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          const frontVenA = state.frameMode === 'mech' ? k.lambdaVenus : k.delta;
+          const pFrontO = project3D(0, 0, Z_BOX_FRONT);
+          const pFrontVen = project3D(62 * Math.cos(frontVenA), 62 * Math.sin(frontVenA), Z_BOX_FRONT);
+          const pFrontTip = project3D(102 * Math.cos(frontVenA), 102 * Math.sin(frontVenA), Z_BOX_FRONT);
+          ctx.beginPath();
+          ctx.moveTo(pFrontO.x, pFrontO.y);
+          ctx.lineTo(pFrontTip.x, pFrontTip.y);
+          ctx.strokeStyle = k.isRetrograde ? 'rgba(255, 126, 94, 0.85)' : 'rgba(130, 198, 255, 0.85)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(pFrontVen.x, pFrontVen.y, Math.max(4.5, pFrontVen.s * 4.5), 0, TAU);
+          ctx.fillStyle = k.isRetrograde ? '#ff6b4a' : '#4a98f5';
+          ctx.fill();
+          ctx.strokeStyle = '#f5d9a1';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Extend nested coaxial tube shaft visibly up to the front Venus Ring!
+          drawShaft3D(ctx, 0, 0, Z_LAYER.tube, Z_BOX_FRONT, 3.6, k.isRetrograde ? '#6b2c22' : '#1e3c66', k.isRetrograde ? '#ff9c85' : '#9fd0ff');
+          ctx.restore();
+        }
+
+        // 8. Build Front-to-Back Exact Projected Hit Regions for Mouseover & Click Identification!
+        gearHitRegions = [
+          { id: 'tube', type: 'circle', x: pTubeTop.x, y: pTubeTop.y, r: Math.max(11, pTubeTop.s * 6.5) },
+          { id: 'pin', type: 'circle', x: pPinTop.x, y: pPinTop.y, r: Math.max(11, pPinTop.s * 5.5) },
+          { id: 'slot', type: 'poly', pts: armOuterPoly },
+          { id: 'g63', type: 'poly', pts: makeProjectedCirclePoly(w63.x, w63.y, Z_LAYER.l2, R_63 + 1, 28) },
+          { id: 'g26', type: 'poly', pts: makeProjectedCirclePoly(w26.x, w26.y, Z_LAYER.l2, R_26 + 1, 24) },
+          { id: 'g34', type: 'poly', pts: makeProjectedCirclePoly(w44.x, w44.y, Z_LAYER.l2, R_34 + 1, 24) },
+          { id: 'g44', type: 'poly', pts: makeProjectedCirclePoly(w44.x, w44.y, Z_LAYER.l1, R_44 + 1, 24) },
+          { id: 'g51', type: 'poly', pts: makeProjectedCirclePoly(0, 0, Z_LAYER.l1, R_51 + 1, 28) },
+          { id: 'sunAxis', type: 'circle', x: pSun_b1.x, y: pSun_b1.y, r: Math.max(10, pSun_b1.s * 5.5) },
+          { id: 'b1', type: 'poly', pts: makeProjectedCirclePoly(0, 0, Z_LAYER.b1, R_B1 + 1, 36) },
+          { id: 'frame', type: 'poly', pts: framePoly },
+        ];
+        if (crankHitCircle) gearHitRegions.unshift({ id: 'crank', type: 'circle', ...crankHitCircle });
+        if (casingHitPoly) gearHitRegions.push({ id: 'casing', type: 'poly', pts: casingHitPoly });
+
+        // 9. Subtle status watermark
+        ctx.save();
+        ctx.font = '600 10px -apple-system, sans-serif';
+        ctx.fillStyle = 'rgba(235, 208, 155, 0.62)';
+        ctx.textAlign = 'center';
+        const caption = state.viewMode === 'machine3d'
+          ? '3D ANTIKYTHERA MECHANISM · CLICK GEARWORK TO MOVE CLOSER'
+          : (state.frameMode === 'mech'
+              ? 'b1 FORWARD ↻ (1 yr/rev) · FIXED 51'
+              : 'CO-ROTATING FRAME (b1 LOCKED · 51 SPINS ↺)');
+        ctx.fillText(caption, w / 2, h - 42);
+        ctx.restore();
+      }
+
+      function hitTestGearCanvas(x, y) {
+        for (const hr of gearHitRegions) {
+          if (hr.type === 'circle') {
+            if (Math.hypot(x - hr.x, y - hr.y) <= hr.r) return hr.id;
+          } else if (hr.type === 'poly') {
+            if (pointInPolygon(x, y, hr.pts)) return hr.id;
+          }
+        }
+        return null;
+      }
+
+      // ── Render Right Canvas: Front Cosmos & Greek Zodiac Dial ──
+      let zodiacGeom = null;
+
+      function renderZodiacCanvas(k) {
+        const { w, h, cx, cy, radius } = canvasMetrics.zodiac;
+        const ctx = zodiacCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const bg = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius * 1.15);
+        bg.addColorStop(0, 'rgba(34, 52, 82, 0.24)');
+        bg.addColorStop(0.65, 'rgba(16, 20, 29, 0.12)');
+        bg.addColorStop(1, 'rgba(6, 8, 12, 0.42)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const angleOnDial = (lam) => lam - Math.PI / 2;
+
+        const rOuter = radius;
+        const rZodiacInner = radius * 0.785;
+        const rDegInner = radius * 0.725;
+        const rTrailBase = radius * 0.635;
+        const rVenusRing = radius * 0.46;
+        const rSunRing = radius * 0.34;
+
+        const aSun = angleOnDial(k.thetaB1);
+        const aVenus = angleOnDial(k.lambdaVenus);
+        const sunX = cx + rSunRing * Math.cos(aSun);
+        const sunY = cy + rSunRing * Math.sin(aSun);
+        const venX = cx + rVenusRing * Math.cos(aVenus);
+        const venY = cy + rVenusRing * Math.sin(aVenus);
+
+        zodiacGeom = { cx, cy, rOuter, rZodiacInner, rTrailBase, rVenusRing, rSunRing, sunX, sunY, venX, venY };
+
+        // 1. Engraved Bronze Outer Zodiac Bezel
+        ctx.save();
+        const bezelGrad = ctx.createRadialGradient(cx - radius * 0.2, cy - radius * 0.2, rZodiacInner * 0.8, cx, cy, rOuter);
+        bezelGrad.addColorStop(0, '#4e3c23');
+        bezelGrad.addColorStop(0.65, '#352817');
+        bezelGrad.addColorStop(1, '#20180d');
+        ctx.beginPath();
+        ctx.arc(cx, cy, rOuter, 0, TAU);
+        ctx.arc(cx, cy, rZodiacInner, 0, TAU, true);
+        ctx.fillStyle = bezelGrad;
+        ctx.fill('evenodd');
+
+        // Highlight hovered Greek Zodiac sign sector!
+        if (state.hoveredComp === 'zodiacRing' && state.hoveredZodiacSign !== null) {
+          const i = state.hoveredZodiacSign;
+          const a0 = angleOnDial((i * 30 * Math.PI) / 180);
+          const a1 = angleOnDial(((i + 1) * 30 * Math.PI) / 180);
+          ctx.beginPath();
+          ctx.arc(cx, cy, rOuter, a0, a1, false);
+          ctx.arc(cx, cy, rZodiacInner, a1, a0, true);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(235, 208, 155, 0.22)';
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, rOuter, 0, TAU);
+        ctx.strokeStyle = isCompActive('zodiacRing') ? '#ffe3a3' : 'rgba(231, 196, 136, 0.55)';
+        ctx.lineWidth = isCompActive('zodiacRing') ? 2.2 : 1.6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, rZodiacInner, 0, TAU);
+        ctx.strokeStyle = 'rgba(231, 196, 136, 0.42)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        const faceGrad = ctx.createRadialGradient(cx, cy, 6, cx, cy, rZodiacInner);
+        faceGrad.addColorStop(0, '#171d2a');
+        faceGrad.addColorStop(0.7, '#0f141e');
+        faceGrad.addColorStop(1, '#0b0e16');
+        ctx.beginPath();
+        ctx.arc(cx, cy, rZodiacInner - 0.8, 0, TAU);
+        ctx.fillStyle = faceGrad;
+        ctx.fill();
+
+        // Degree Ticks
+        for (let deg = 0; deg < 360; deg += 2) {
+          const a = angleOnDial((deg * Math.PI) / 180);
+          const isSign = deg % 30 === 0;
+          const isTen = deg % 10 === 0;
+          const r0 = isSign ? rOuter : rZodiacInner;
+          const r1 = isSign ? rDegInner - 4 : (isTen ? rDegInner : rZodiacInner - (rZodiacInner - rDegInner) * 0.48);
+          ctx.beginPath();
+          ctx.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a));
+          ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a));
+          ctx.strokeStyle = isSign
+            ? 'rgba(231, 196, 136, 0.52)'
+            : (isTen ? 'rgba(231, 196, 136, 0.36)' : 'rgba(231, 196, 136, 0.16)');
+          ctx.lineWidth = isSign ? 1.2 : 0.8;
+          ctx.stroke();
+        }
+
+        const rMidZodiac = (rOuter + rZodiacInner) / 2;
+        const signFontSize = Math.max(8.5, Math.min(11.5, radius * 0.056));
+        const subFontSize = Math.max(7.5, Math.min(9.5, radius * 0.044));
+
+        for (let i = 0; i < 12; i++) {
+          const midA = angleOnDial(((i * 30 + 15) * Math.PI) / 180);
+          const x = cx + rMidZodiac * Math.cos(midA);
+          const y = cy + rMidZodiac * Math.sin(midA);
+          ctx.save();
+          ctx.translate(x, y);
+          let textRot = midA + Math.PI / 2;
+          const normRot = ((textRot % TAU) + TAU) % TAU;
+          if (normRot > Math.PI * 0.52 && normRot < Math.PI * 1.48) textRot += Math.PI;
+          ctx.rotate(textRot);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `600 ${signFontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-serif')}`;
+          ctx.fillStyle = state.hoveredZodiacSign === i ? '#fff2cc' : '#edd29c';
+          ctx.fillText(ZODIAC[i].greek, 0, -subFontSize * 0.56);
+          ctx.font = `400 ${subFontSize}px -apple-system, sans-serif`;
+          ctx.fillStyle = 'rgba(218, 200, 168, 0.62)';
+          ctx.fillText(`${ZODIAC[i].glyph} ${ZODIAC[i].en}`, 0, subFontSize * 0.68);
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // 2. Ghost Cosmos Rings
+        ctx.save();
+        for (const gr of [0.24, 0.54, 0.60]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius * gr, 0, TAU);
+          ctx.strokeStyle = 'rgba(212, 175, 110, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3. Elongation Wedge
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, rVenusRing, aSun, aVenus, k.delta < 0);
+        ctx.closePath();
+        ctx.fillStyle = k.isRetrograde ? 'rgba(255, 107, 74, 0.13)' : 'rgba(90, 169, 255, 0.10)';
+        ctx.fill();
+        ctx.restore();
+
+        // 4. Luminous Retrograde Loop Trail
+        if (state.trail.length > 1) {
+          ctx.save();
+          const n = state.trail.length;
+          let prev = null;
+          const stationaryMarkers = [];
+          const trailActive = isCompActive('retroTrail');
+
+          for (let i = 0; i < n; i++) {
+            const pt = state.trail[i];
+            const age = i / (n - 1);
+            const radialOffset = (age - 1) * (radius * 0.05) + (pt.retro ? -radius * 0.032 : 0);
+            const rPt = rTrailBase + radialOffset;
+            const aPt = angleOnDial(pt.lam);
+            const sx = cx + rPt * Math.cos(aPt);
+            const sy = cy + rPt * Math.sin(aPt);
+
+            if (prev) {
+              ctx.beginPath();
+              ctx.moveTo(prev.sx, prev.sy);
+              ctx.lineTo(sx, sy);
+              const opacity = 0.14 + 0.86 * age;
+              ctx.strokeStyle = pt.retro
+                ? `rgba(255, 107, 74, ${opacity.toFixed(3)})`
+                : `rgba(116, 188, 255, ${(opacity * 0.85).toFixed(3)})`;
+              ctx.lineWidth = (pt.retro ? 3.2 : 2.1) + (trailActive ? 1.4 : 0);
+              ctx.lineCap = 'round';
+              ctx.stroke();
+
+              if ((prev.vel >= 0 && pt.vel < 0) || (prev.vel < 0 && pt.vel >= 0)) {
+                stationaryMarkers.push({ x: sx, y: sy, label: prev.vel >= 0 ? 'S₁' : 'S₂', opacity });
+              }
+            }
+            prev = { sx, sy, vel: pt.vel };
+          }
+
+          for (const sm of stationaryMarkers) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.35, sm.opacity);
+            ctx.translate(sm.x, sm.y);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = '#ffbe4f';
+            ctx.fillRect(-3.8, -3.8, 7.6, 7.6);
+            ctx.strokeStyle = '#151008';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(-3.8, -3.8, 7.6, 7.6);
+            ctx.rotate(-Math.PI / 4);
+            ctx.font = '700 9.5px ui-monospace, Menlo, monospace';
+            ctx.fillStyle = '#ffe19e';
+            ctx.textAlign = 'center';
+            ctx.fillText(sm.label, 0, -9);
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // 5. Mean Sun Ring & Golden Orb
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, rSunRing, 0, TAU);
+        ctx.strokeStyle = isCompActive('sunRing') ? '#ffe38c' : 'rgba(245, 195, 82, 0.36)';
+        ctx.lineWidth = isCompActive('sunRing') ? 3.6 : 2.4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + (rDegInner - 2) * Math.cos(aSun), cy + (rDegInner - 2) * Math.sin(aSun));
+        ctx.strokeStyle = 'rgba(245, 195, 82, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 1, sunX, sunY, 15);
+        sunGlow.addColorStop(0, '#fff2be');
+        sunGlow.addColorStop(0.45, '#f5c352');
+        sunGlow.addColorStop(1, 'rgba(245, 195, 82, 0)');
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 15, 0, TAU);
+        ctx.fillStyle = sunGlow;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, isCompActive('sunOrb') ? 7.6 : 6.2, 0, TAU);
+        ctx.fillStyle = '#ffd66b';
+        ctx.fill();
+        ctx.strokeStyle = isCompActive('sunOrb') ? '#ffffff' : '#3b2908';
+        ctx.lineWidth = isCompActive('sunOrb') ? 1.8 : 1.0;
+        ctx.stroke();
+        ctx.restore();
+
+        // 6. Venus Nested Ring & Lapis-Lazuli Bead
+        ctx.save();
+        const vrActive = isCompActive('venusRing') || isCompActive('tube');
+        ctx.beginPath();
+        ctx.arc(cx, cy, rVenusRing, 0, TAU);
+        ctx.strokeStyle = vrActive
+          ? '#ffe3a3'
+          : (k.isRetrograde ? 'rgba(255, 118, 86, 0.68)' : 'rgba(90, 169, 255, 0.58)');
+        ctx.lineWidth = vrActive ? 4.4 : 3.2;
+        ctx.stroke();
+
+        const tipR = rZodiacInner - 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + tipR * Math.cos(aVenus), cy + tipR * Math.sin(aVenus));
+        ctx.strokeStyle = k.isRetrograde ? '#ff7c5c' : '#85c7ff';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx + tipR * Math.cos(aVenus), cy + tipR * Math.sin(aVenus), 3.6, 0, TAU);
+        ctx.fillStyle = k.isRetrograde ? '#ff6b4a' : '#9fd0ff';
+        ctx.fill();
+
+        const dirSign = k.velDegPerDay >= 0 ? 1 : -1;
+        const arcSpan = Math.min(0.28, Math.max(0.06, Math.abs(k.velDegPerDay) * 0.24));
+        if (!k.isStationary) {
+          drawCurvedArrow(
+            ctx,
+            cx,
+            cy,
+            rDegInner - 10,
+            aVenus - dirSign * 0.04,
+            aVenus + dirSign * arcSpan,
+            k.isRetrograde ? '#ff6b4a' : '#7ec2ff',
+            2.4
+          );
+        }
+
+        const venGlow = ctx.createRadialGradient(venX, venY, 2, venX, venY, 18);
+        venGlow.addColorStop(0, k.isRetrograde ? 'rgba(255, 130, 96, 0.85)' : 'rgba(130, 196, 255, 0.88)');
+        venGlow.addColorStop(1, 'rgba(90, 169, 255, 0)');
+        ctx.beginPath();
+        ctx.arc(venX, venY, 18, 0, TAU);
+        ctx.fillStyle = venGlow;
+        ctx.fill();
+
+        const beadGrad = ctx.createRadialGradient(venX - 2.5, venY - 2.5, 1, venX, venY, 8.5);
+        if (k.isRetrograde) {
+          beadGrad.addColorStop(0, '#ffd4c7');
+          beadGrad.addColorStop(0.45, '#ff6b4a');
+          beadGrad.addColorStop(1, '#7a1f10');
+        } else {
+          beadGrad.addColorStop(0, '#d8eeff');
+          beadGrad.addColorStop(0.45, '#3b82e6');
+          beadGrad.addColorStop(1, '#153266');
+        }
+        ctx.beginPath();
+        ctx.arc(venX, venY, isCompActive('venusBead') ? 9.6 : 8.2, 0, TAU);
+        ctx.fillStyle = beadGrad;
+        ctx.fill();
+        ctx.strokeStyle = isCompActive('venusBead') ? '#ffffff' : '#f5d9a1';
+        ctx.lineWidth = isCompActive('venusBead') ? 2.1 : 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // 7. Central Earth Boss (Γῆ)
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, isCompActive('earth') ? 12.5 : 11, 0, TAU);
+        const earthGrad = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 11);
+        earthGrad.addColorStop(0, '#6db89e');
+        earthGrad.addColorStop(0.65, '#2b5949');
+        earthGrad.addColorStop(1, '#12261f');
+        ctx.fillStyle = earthGrad;
+        ctx.fill();
+        ctx.strokeStyle = isCompActive('earth') ? '#ffe8a8' : 'rgba(231, 196, 136, 0.72)';
+        ctx.lineWidth = isCompActive('earth') ? 2.2 : 1.5;
+        ctx.stroke();
+
+        ctx.font = '600 9px Georgia, serif';
+        ctx.fillStyle = '#e7f5ef';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Γῆ', cx, cy + 0.5);
+        ctx.restore();
+      }
+
+      function hitTestZodiacCanvas(x, y) {
+        if (!zodiacGeom) return { id: null, sign: null };
+        const { cx, cy, rOuter, rZodiacInner, rTrailBase, rVenusRing, rSunRing, sunX, sunY, venX, venY } = zodiacGeom;
+        if (Math.hypot(x - venX, y - venY) <= 14) return { id: 'venusBead', sign: null };
+        if (Math.hypot(x - sunX, y - sunY) <= 13) return { id: 'sunOrb', sign: null };
+        const dist = Math.hypot(x - cx, y - cy);
+        if (dist <= 14) return { id: 'earth', sign: null };
+        if (Math.abs(dist - rVenusRing) <= 10) return { id: 'venusRing', sign: null };
+        if (Math.abs(dist - rSunRing) <= 9) return { id: 'sunRing', sign: null };
+        if (Math.abs(dist - rTrailBase) <= 18) return { id: 'retroTrail', sign: null };
+        if (dist >= rZodiacInner && dist <= rOuter) {
+          let ang = Math.atan2(y - cy, x - cx) + Math.PI / 2;
+          ang = ((ang % TAU) + TAU) % TAU;
+          const sign = Math.floor((ang / TAU) * 12) % 12;
+          return { id: 'zodiacRing', sign };
+        }
+        return { id: null, sign: null };
+      }
+
+      // ── Render Live Synchronized Figure 6 Layer Cross-Section ──
+      let layerColsHit = [];
+
+      function renderLayersCanvas(k) {
+        if (!state.showLayers) return;
+        const { w, h } = canvasMetrics.layers;
+        const ctx = layersCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const padX = 24;
+        const usableW = w - padX * 2;
+        const midY = h * 0.50;
+
+        const cols = [
+          { x: padX + usableW * 0.05, id: 'frame', label: 'Frame Plate', sub: 'Stationary' },
+          { x: padX + usableW * 0.19, id: 'b1', label: 'b1 (224)', sub: '1 rev/yr' },
+          { x: padX + usableW * 0.34, id: 'g51', label: '51 ~ 44', sub: 'Layer 1' },
+          { x: padX + usableW * 0.50, id: 'g63', label: '34 ~ 26 ~ 63', sub: 'Layer 2 (Frag. D)' },
+          { x: padX + usableW * 0.67, id: 'slot', label: 'Pin & Slot', sub: 'Layer 3' },
+          { x: padX + usableW * 0.83, id: 'tube', label: 'Nested Tube', sub: 'Coaxial Shaft' },
+          { x: padX + usableW * 0.95, id: 'venusRing', label: 'Venus Ring', sub: 'Front Dial' },
+        ];
+        layerColsHit = cols;
+
+        ctx.save();
+        // Highlight hovered/selected column
+        for (const c of cols) {
+          if (isCompActive(c.id)) {
+            ctx.fillStyle = 'rgba(235, 208, 155, 0.10)';
+            ctx.beginPath();
+            ctx.roundRect(c.x - 36, 4, 72, h - 8, 8);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(235, 208, 155, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        // Central fixed spindle
+        ctx.fillStyle = 'rgba(130, 120, 105, 0.32)';
+        ctx.fillRect(cols[0].x, midY - 3, cols[6].x - cols[0].x, 6);
+
+        // Nested Coaxial Tube
+        const tubeX0 = cols[4].x + 6;
+        const tubeX1 = cols[6].x - 4;
+        ctx.fillStyle = k.isRetrograde ? 'rgba(255, 107, 74, 0.38)' : 'rgba(90, 169, 255, 0.36)';
+        ctx.fillRect(tubeX0, midY - 10, tubeX1 - tubeX0, 20);
+        ctx.strokeStyle = k.isRetrograde ? '#ff8b6e' : '#7ec2ff';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(tubeX0, midY - 10, tubeX1 - tubeX0, 20);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(tubeX0, midY - 10, tubeX1 - tubeX0, 20);
+        ctx.clip();
+        const phaseShift = ((k.lambdaVenus / TAU) * 24) % 12;
+        ctx.strokeStyle = k.isRetrograde ? 'rgba(255, 220, 205, 0.72)' : 'rgba(205, 232, 255, 0.65)';
+        ctx.lineWidth = 1.3;
+        for (let yOff = -24; yOff <= 40; yOff += 8) {
+          const yPos = midY - 10 + ((yOff + phaseShift + 48) % 28) - 4;
+          ctx.beginPath();
+          ctx.moveTo(tubeX0, yPos);
+          ctx.lineTo(tubeX1, yPos);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        function drawSideGear(x, yCenter, halfH, thick, color, stroke, phaseRad) {
+          ctx.fillStyle = color;
+          ctx.fillRect(x - thick / 2, yCenter - halfH, thick, halfH * 2);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(x - thick / 2, yCenter - halfH, thick, halfH * 2);
+          const toothGap = 6;
+          const shift = (((phaseRad * 18) % toothGap) + toothGap) % toothGap;
+          ctx.beginPath();
+          for (let yy = yCenter - halfH + shift; yy < yCenter + halfH; yy += toothGap) {
+            ctx.moveTo(x - thick / 2 + 1, yy);
+            ctx.lineTo(x + thick / 2 - 1, yy);
+          }
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#2d323e';
+        ctx.fillRect(cols[0].x - 4, 14, 8, h - 38);
+        ctx.strokeStyle = 'rgba(231, 196, 136, 0.35)';
+        ctx.strokeRect(cols[0].x - 4, 14, 8, h - 38);
+
+        drawSideGear(cols[1].x, midY, 34, 9, '#6e5128', '#d6b070', k.thetaB1);
+        drawSideGear(cols[2].x, midY, 15, 8, '#5f4e37', '#b89a6e', 0);
+        drawSideGear(cols[2].x, midY - 25, 11, 8, '#9e753c', '#e0b977', k.thetaB1 + k.rel44);
+
+        ctx.fillStyle = '#c49752';
+        ctx.fillRect(cols[2].x + 4, midY - 27, cols[3].x - cols[2].x - 8, 4);
+
+        drawSideGear(cols[3].x, midY - 25, 9, 8, '#cfa158', '#f5d69b', k.thetaB1 + k.rel34);
+        drawSideGear(cols[3].x, midY - 10, 7, 8, '#d4a253', '#f5d69b', k.thetaB1 + k.rel26);
+        drawSideGear(cols[3].x, midY + 14, 16, 9, '#55876e', '#88e3c4', k.thetaB1 + k.rel63);
+
+        const pinY = midY + 14 + Math.cos(k.alpha) * 12;
+        ctx.fillStyle = k.isRetrograde ? '#ff7959' : '#7ec2ff';
+        ctx.fillRect(cols[3].x + 4, pinY - 2.5, cols[4].x - cols[3].x - 6, 5);
+
+        ctx.fillStyle = k.isRetrograde ? 'rgba(255, 107, 74, 0.5)' : 'rgba(90, 169, 255, 0.45)';
+        ctx.fillRect(cols[4].x - 4, midY - 4, 9, 34);
+        ctx.strokeStyle = k.isRetrograde ? '#ff9d85' : '#9fd0ff';
+        ctx.strokeRect(cols[4].x - 4, midY - 4, 9, 34);
+
+        ctx.fillStyle = k.isRetrograde ? '#ff6b4a' : '#4a96f0';
+        ctx.fillRect(cols[6].x - 4, midY - 28, 8, 56);
+        ctx.strokeStyle = '#f5d9a1';
+        ctx.strokeRect(cols[6].x - 4, midY - 28, 8, 56);
+        ctx.beginPath();
+        ctx.arc(cols[6].x + 7, midY - 18, 5.2, 0, TAU);
+        ctx.fillStyle = k.isRetrograde ? '#ff7a59' : '#65b0ff';
+        ctx.fill();
+        ctx.strokeStyle = '#fff0cc';
+        ctx.stroke();
+
+        ctx.font = '600 10px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center';
+        for (const c of cols) {
+          ctx.fillStyle = isCompActive(c.id) ? '#fff1c9' : '#e7c488';
+          ctx.fillText(c.label, c.x, h - 14);
+          ctx.font = '400 9px -apple-system, sans-serif';
+          ctx.fillStyle = '#8b8378';
+          ctx.fillText(c.sub, c.x, h - 3);
+          ctx.font = '600 10px ui-monospace, Menlo, monospace';
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 5. DOM TELEMETRY, TOOLTIP, & COMPONENT INSPECTOR
+      // =========================================================================
+      const elTime = document.getElementById('valTime');
+      const elZodiac = document.getElementById('valZodiac');
+      const elVel = document.getElementById('valVel');
+      const elVelBar = document.getElementById('velBarFill');
+      const elElong = document.getElementById('valElong');
+      const elMotionBadge = document.getElementById('motionBadge');
+      const elMotionBadgeText = document.getElementById('motionBadgeText');
+      const elRetroBanner = document.getElementById('retroBanner');
+      const elRetroBannerAction = document.getElementById('retroBannerAction');
+      const elSynodicMarker = document.getElementById('synodicMarker');
+      const elSynodicRetroZone = document.getElementById('synodicRetroZone');
+      const elSynodicPhaseText = document.getElementById('synodicPhaseText');
+      const elKnurledRidges = document.getElementById('knurledRidges');
+      const elGearInspector = document.getElementById('gearInspector');
+      const elCamReadout = document.getElementById('camReadout');
+      const elZoomReset = document.getElementById('btnZoomReset');
+
+      const tooltip = document.getElementById('hoverTooltip');
+      const ttTitle = document.getElementById('ttTitle');
+      const ttBadge = document.getElementById('ttBadge');
+      const ttMeta = document.getElementById('ttMeta');
+      const ttDesc = document.getElementById('ttDesc');
+
+      (() => {
+        elSynodicRetroZone.style.left = `${((ALPHA_STAT_1 / TAU) * 100).toFixed(2)}%`;
+        elSynodicRetroZone.style.width = `${(((ALPHA_STAT_2 - ALPHA_STAT_1) / TAU) * 100).toFixed(2)}%`;
+      })();
+
+      function formatZodiac(lamRad) {
+        const degTotal = ((((lamRad * 180) / Math.PI) % 360) + 360) % 360;
+        const signIdx = Math.floor(degTotal / 30);
+        const within = degTotal - signIdx * 30;
+        const d = Math.floor(within);
+        const m = Math.floor((within - d) * 60);
+        return `${String(d).padStart(2, '0')}°${String(m).padStart(2, '0')}′ ${ZODIAC[signIdx].greek}`;
+      }
+
+      let lastTooltipKey = '';
+      let cachedTooltipW = 260;
+      let cachedTooltipH = 90;
+
+      function showTooltip(compId, clientX, clientY, zodiacSignIdx = null) {
+        if (!compId || !COMPONENTS[compId]) {
+          hideTooltip();
+          return;
+        }
+        const key = `${compId}:${zodiacSignIdx ?? ''}`;
+        if (key !== lastTooltipKey) {
+          lastTooltipKey = key;
+          const info = COMPONENTS[compId];
+          if (compId === 'zodiacRing' && zodiacSignIdx !== null) {
+            const z = ZODIAC[zodiacSignIdx];
+            ttTitle.textContent = `${z.greek} · ${z.en} (${z.glyph})`;
+            ttMeta.textContent = `Zodiac Sector ${zodiacSignIdx * 30}°–${(zodiacSignIdx + 1) * 30}° · Clockwise Dial`;
+          } else {
+            ttTitle.textContent = info.name;
+            ttMeta.textContent = info.meta;
+          }
+          ttBadge.textContent = info.badge;
+          ttBadge.classList.toggle('artifact', Boolean(info.artifact));
+          ttDesc.textContent = info.desc;
+          cachedTooltipW = tooltip.offsetWidth || 260;
+          cachedTooltipH = tooltip.offsetHeight || 90;
+        }
+
+        tooltip.classList.add('visible');
+        tooltip.setAttribute('aria-hidden', 'false');
+
+        const pad = 14;
+        let left = clientX + 16;
+        let top = clientY - cachedTooltipH - 12;
+        if (left + cachedTooltipW + pad > window.innerWidth) left = clientX - cachedTooltipW - 16;
+        if (left < pad) left = pad;
+        if (top < pad) top = clientY + 18;
+        if (top + cachedTooltipH + pad > window.innerHeight) top = window.innerHeight - cachedTooltipH - pad;
+        tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+      }
+
+      function hideTooltip() {
+        lastTooltipKey = '';
+        tooltip.classList.remove('visible');
+        tooltip.setAttribute('aria-hidden', 'true');
+      }
+
+      function updateComponentInspector() {
+        const activeId = state.hoveredComp || state.selectedComp;
+        document.querySelectorAll('.gear-chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.gear === state.selectedComp);
+          c.classList.toggle('hovered', c.dataset.gear === state.hoveredComp);
+        });
+
+        if (!activeId || !COMPONENTS[activeId]) {
+          elGearInspector.innerHTML =
+            '<span>Hover or click any component on either dial to identify · 289 synodic cycles / 462 years</span>' +
+            '<span class="mono">ω₆₃ = +289/462 rev/yr</span>';
+        } else {
+          const info = COMPONENTS[activeId];
+          const prefix = state.selectedComp === activeId ? '🔒 ' : '';
+          elGearInspector.innerHTML =
+            `<span><strong style="color:var(--bronze-light)">${prefix}${info.name}:</strong> ${info.desc}</span>` +
+            `<span class="mono">${info.meta}</span>`;
+        }
+      }
+
+      function updateTelemetry(k) {
+        elTime.textContent = `${k.days >= 0 ? '+' : ''}${k.days.toFixed(1)}d · ${k.tYears.toFixed(2)}y`;
+        const zStr = formatZodiac(k.lambdaVenus);
+        elZodiac.textContent = zStr;
+
+        const signStr = k.velDegPerDay >= 0 ? '+' : '';
+        const velStr = `${signStr}${k.velDegPerDay.toFixed(2)}°/day`;
+        elVel.textContent = velStr;
+        elVel.classList.toggle('retro', k.isRetrograde);
+
+        const zeroPct = 38;
+        if (k.velDegPerDay >= 0) {
+          const wPct = Math.min(62, (k.velDegPerDay / 1.32) * 62);
+          elVelBar.style.left = `${zeroPct}%`;
+          elVelBar.style.width = `${wPct.toFixed(1)}%`;
+          elVelBar.style.background = '#5aa9ff';
+        } else {
+          const wPct = Math.min(38, (-k.velDegPerDay / 0.78) * 38);
+          elVelBar.style.left = `${(zeroPct - wPct).toFixed(1)}%`;
+          elVelBar.style.width = `${wPct.toFixed(1)}%`;
+          elVelBar.style.background = '#ff6b4a';
+        }
+
+        const elongDeg = (k.delta * 180) / Math.PI;
+        const hemi = Math.abs(elongDeg) < 0.8 ? 'Conj.' : (elongDeg > 0 ? 'E (Eve)' : 'W (Morn)');
+        elElong.textContent = `${elongDeg >= 0 ? '+' : ''}${elongDeg.toFixed(1)}° ${hemi}`;
+
+        elMotionBadge.classList.remove('retrograde', 'stationary');
+        elRetroBanner.classList.remove('visible', 'stationary');
+
+        if (k.isStationary) {
+          elMotionBadge.classList.add('stationary');
+          elMotionBadgeText.textContent = 'STATIONARY ◉';
+          elRetroBanner.classList.add('visible', 'stationary');
+          elRetroBannerAction.textContent = k.alphaMod < Math.PI ? 'First Station — about to reverse!' : 'Second Station — resuming forward!';
+        } else if (k.isRetrograde) {
+          elMotionBadge.classList.add('retrograde');
+          elMotionBadgeText.textContent = 'RETROGRADE ↺';
+          elRetroBanner.classList.add('visible');
+          elRetroBannerAction.textContent = 'Venus reversing against zodiac ↺';
+        } else {
+          elMotionBadgeText.textContent = 'PROGRADE ↻';
+        }
+
+        const synPct = (k.alphaMod / TAU) * 100;
+        elSynodicMarker.style.left = `${synPct.toFixed(2)}%`;
+        const alphaDeg = (k.alphaMod * 180) / Math.PI;
+        elSynodicPhaseText.textContent = k.isRetrograde
+          ? `Retrograde (${alphaDeg.toFixed(0)}°)`
+          : `Synodic ${alphaDeg.toFixed(0)}°`;
+        elSynodicPhaseText.style.color = k.isRetrograde ? '#ff9c85' : 'var(--bronze-light)';
+
+        elKnurledRidges.style.backgroundPosition = `${(state.knurlOffset % 140).toFixed(1)}px 0`;
+
+        // Live camera readout
+        const tiltDeg = Math.round((state.cam.tilt * 180) / Math.PI);
+        const yawDeg = ((Math.round((state.cam.yaw * 180) / Math.PI) % 360) + 360) % 360;
+        elCamReadout.textContent = `Tilt ${tiltDeg}° · Yaw ${yawDeg}° · ${Math.round(state.gearOpacity * 100)}%`;
+        elZoomReset.textContent = `${Math.round(state.cam.zoom * 100)}%`;
+
+        // Sync live values inside Interactive Geartrain Diagram if open
+        if (diagramModal.open) {
+          document.getElementById('diagLiveVel').textContent = `Live: ${velStr}`;
+          document.getElementById('diagLiveZodiac').textContent = zStr;
+        }
+      }
+
+      // =========================================================================
+      // 6. POINTER INTERACTIONS: TURN WHEEL, 3D ORBIT/ROTATE, PINCH ZOOM, HOVER ID
+      // =========================================================================
+      function markInteracted() {
+        state.hasInteracted = true;
+      }
+
+      function clampZoom(z) { return Math.max(0.55, Math.min(3.2, z)); }
+      function clampTilt(t) { return Math.max(0, Math.min((72 * Math.PI) / 180, t)); }
+
+      const btnZoomCloser = document.getElementById('btnZoomCloser');
+
+      function setViewMode(mode, focusCompId = null) {
+        state.viewMode = mode;
+        state.cam.targetPanX = 0;
+        state.cam.targetPanY = 0;
+
+        if (mode === 'machine3d') {
+          state.cam.targetTilt = clampTilt((44 * Math.PI) / 180);
+          state.cam.targetYaw = (-22 * Math.PI) / 180;
+          state.cam.targetZoom = 0.86;
+          state.cam.targetHousing = 1.0;
+          btnZoomCloser.textContent = '⊕ Click Gearwork to Move Closer';
+          btnZoomCloser.classList.remove('subtle');
+        } else if (mode === 'closeup') {
+          state.cam.targetTilt = 0;
+          state.cam.targetYaw = 0;
+          state.cam.targetZoom = 1.04;
+          state.cam.targetHousing = 0.0;
+          btnZoomCloser.textContent = '⟲ Back to 3D Machine';
+          btnZoomCloser.classList.add('subtle');
+          if (focusCompId && COMPONENTS[focusCompId]) {
+            state.selectedComp = focusCompId;
+            updateComponentInspector();
+          }
+        } else if (mode === 'stack') {
+          state.cam.targetTilt = clampTilt((66 * Math.PI) / 180);
+          state.cam.targetYaw = (-20 * Math.PI) / 180;
+          state.cam.targetZoom = 1.06;
+          state.cam.targetHousing = 0.0;
+          btnZoomCloser.textContent = '⟲ Back to 3D Machine';
+          btnZoomCloser.classList.add('subtle');
+        }
+
+        document.getElementById('btnView3D').classList.toggle('active', mode === 'machine3d');
+        document.getElementById('btnView2D').classList.toggle('active', mode === 'closeup');
+        document.getElementById('btnViewLayers').classList.toggle('active', mode === 'stack');
+      }
+
+      // Base Machine Canvas: Multi-touch Pinch-Zoom + Turn Wheel + 3D Orbit + Hover/Click ID!
+      (() => {
+        const pointers = new Map();
+        let gesture = null; // 'turn' | 'orbit' | 'pinch'
+        let lastAngle = 0;
+        let lastPos = { x: 0, y: 0 };
+        let movedDist = 0;
+        let lastPinchDist = 0;
+        let lastPinchMid = { x: 0, y: 0 };
+
+        gearCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        gearCanvas.addEventListener('pointerdown', (e) => {
+          gearCanvas.setPointerCapture(e.pointerId);
+          const rect = gearCanvas.getBoundingClientRect();
+          const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+          pointers.set(e.pointerId, pt);
+          hideTooltip();
+
+          if (pointers.size === 2) {
+            const [p1, p2] = Array.from(pointers.values());
+            gesture = 'pinch';
+            lastPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            lastPinchMid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
+            return;
+          }
+
+          const wantsOrbit = state.dragMode === 'orbit' || e.button === 2 || e.shiftKey;
+          gesture = wantsOrbit ? 'orbit' : 'turn';
+          lastPos = pt;
+          movedDist = 0;
+          const pCenter = project3D(0, 0, Z_LAYER.b1);
+          lastAngle = Math.atan2(pt.y - pCenter.y, pt.x - pCenter.x);
+          gearCanvas.classList.add('dragging');
+          if (gesture === 'turn' && state.playing) setPlaying(false);
+        });
+
+        gearCanvas.addEventListener('pointermove', (e) => {
+          const rect = gearCanvas.getBoundingClientRect();
+          const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+
+          // Hover identification when not actively dragging
+          if (!pointers.has(e.pointerId)) {
+            const hit = hitTestGearCanvas(pt.x, pt.y);
+            if (hit !== state.hoveredComp) {
+              state.hoveredComp = hit;
+              state.hoveredZodiacSign = null;
+              updateComponentInspector();
+            }
+            if (hit) showTooltip(hit, e.clientX, e.clientY);
+            else hideTooltip();
+            return;
+          }
+
+          pointers.set(e.pointerId, pt);
+
+          // Two-finger Pinch-to-Zoom & Pan (iPad touch!)
+          if (pointers.size === 2 && gesture === 'pinch') {
+            const [p1, p2] = Array.from(pointers.values());
+            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const mid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
+            if (lastPinchDist > 4) {
+              const ratio = dist / lastPinchDist;
+              state.cam.zoom = clampZoom(state.cam.zoom * ratio);
+              state.cam.targetZoom = state.cam.zoom;
+            }
+            state.cam.panX += mid.x - lastPinchMid.x;
+            state.cam.panY += mid.y - lastPinchMid.y;
+            state.cam.targetPanX = state.cam.panX;
+            state.cam.targetPanY = state.cam.panY;
+            lastPinchDist = dist;
+            lastPinchMid = mid;
+            markInteracted();
+            return;
+          }
+
+          const dx = pt.x - lastPos.x;
+          const dy = pt.y - lastPos.y;
+          movedDist += Math.hypot(dx, dy);
+          lastPos = pt;
+
+          if (gesture === 'orbit') {
+            state.cam.yaw += dx * 0.009;
+            state.cam.targetYaw = state.cam.yaw;
+            state.cam.tilt = clampTilt(state.cam.tilt + dy * 0.008);
+            state.cam.targetTilt = state.cam.tilt;
+            document.getElementById('btnView2D').classList.remove('active');
+            document.getElementById('btnView3D').classList.remove('active');
+            document.getElementById('btnViewLayers').classList.remove('active');
+            markInteracted();
+          } else if (gesture === 'turn') {
+            const pCenter = project3D(0, 0, Z_LAYER.b1);
+            const ang = Math.atan2(pt.y - pCenter.y, pt.x - pCenter.x);
+            let dAng = ang - lastAngle;
+            if (dAng > Math.PI) dAng -= TAU;
+            if (dAng < -Math.PI) dAng += TAU;
+            lastAngle = ang;
+            const sensitivity = state.fineScrub ? 0.18 : 1.0;
+            advanceTime(state.tYears + (dAng / TAU) * sensitivity);
+            markInteracted();
+          }
+        });
+
+        const endPointer = (e) => {
+          const wasSingle = pointers.size === 1;
+          pointers.delete(e.pointerId);
+          if (pointers.size === 0) {
+            gearCanvas.classList.remove('dragging');
+            if (wasSingle && movedDist < 8) {
+              const rect = gearCanvas.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+              const hit = hitTestGearCanvas(x, y);
+              // In 3D Machine overview, clicking internal gearwork smoothly moves closer into the starting gear config!
+              const internalParts = new Set(['b1', 'g51', 'g44', 'g34', 'g26', 'g63', 'pin', 'slot', 'tube', 'sunAxis', 'frame']);
+              if (state.viewMode === 'machine3d' && hit && internalParts.has(hit)) {
+                setViewMode('closeup', hit === 'b1' || hit === 'frame' ? null : hit);
+                hideTooltip();
+              } else {
+                state.selectedComp = state.selectedComp === hit ? null : hit;
+                updateComponentInspector();
+                if (hit) showTooltip(hit, e.clientX, e.clientY);
+              }
+            }
+            gesture = null;
+          }
+        };
+
+        gearCanvas.addEventListener('pointerup', endPointer);
+        gearCanvas.addEventListener('pointercancel', endPointer);
+        gearCanvas.addEventListener('pointerleave', () => {
+          if (pointers.size === 0) {
+            state.hoveredComp = null;
+            updateComponentInspector();
+            hideTooltip();
+          }
+        });
+
+        // Mouse wheel zooms the base machine smoothly (Alt+wheel turns time!)
+        gearCanvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          if (e.altKey) {
+            if (state.playing) setPlaying(false);
+            const factor = state.fineScrub ? 0.00018 : 0.00085;
+            advanceTime(state.tYears + e.deltaY * factor);
+          } else {
+            const zoomFactor = Math.exp(-e.deltaY * 0.0014);
+            state.cam.targetZoom = clampZoom(state.cam.targetZoom * zoomFactor);
+          }
+          markInteracted();
+        }, { passive: false });
+      })();
+
+      // Right Zodiac Dial: Circular Drag to Turn Time + Mouseover & Click Identification!
+      (() => {
+        let dragging = false;
+        let lastAngle = 0;
+        let downPos = { x: 0, y: 0 };
+        let movedDist = 0;
+
+        zodiacCanvas.addEventListener('pointerdown', (e) => {
+          zodiacCanvas.setPointerCapture(e.pointerId);
+          const rect = zodiacCanvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          lastAngle = Math.atan2(y - canvasMetrics.zodiac.cy, x - canvasMetrics.zodiac.cx);
+          downPos = { x, y };
+          movedDist = 0;
+          dragging = true;
+          zodiacCanvas.classList.add('dragging');
+          hideTooltip();
+          if (state.playing) setPlaying(false);
+        });
+
+        zodiacCanvas.addEventListener('pointermove', (e) => {
+          const rect = zodiacCanvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+
+          if (!dragging) {
+            const hit = hitTestZodiacCanvas(x, y);
+            if (hit.id !== state.hoveredComp || hit.sign !== state.hoveredZodiacSign) {
+              state.hoveredComp = hit.id;
+              state.hoveredZodiacSign = hit.sign;
+              updateComponentInspector();
+            }
+            if (hit.id) showTooltip(hit.id, e.clientX, e.clientY, hit.sign);
+            else hideTooltip();
+            return;
+          }
+
+          movedDist += Math.hypot(x - downPos.x, y - downPos.y);
+          downPos = { x, y };
+          const ang = Math.atan2(y - canvasMetrics.zodiac.cy, x - canvasMetrics.zodiac.cx);
+          let dAng = ang - lastAngle;
+          if (dAng > Math.PI) dAng -= TAU;
+          if (dAng < -Math.PI) dAng += TAU;
+          lastAngle = ang;
+          const sensitivity = state.fineScrub ? 0.18 : 1.0;
+          advanceTime(state.tYears + (dAng / TAU) * sensitivity);
+          markInteracted();
+        });
+
+        const stop = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          zodiacCanvas.classList.remove('dragging');
+          if (movedDist < 8) {
+            const rect = zodiacCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const hit = hitTestZodiacCanvas(x, y);
+            state.selectedComp = state.selectedComp === hit.id ? null : hit.id;
+            updateComponentInspector();
+            if (hit.id) showTooltip(hit.id, e.clientX, e.clientY, hit.sign);
+          }
+        };
+
+        zodiacCanvas.addEventListener('pointerup', stop);
+        zodiacCanvas.addEventListener('pointercancel', stop);
+        zodiacCanvas.addEventListener('pointerleave', () => {
+          if (!dragging) {
+            state.hoveredComp = null;
+            state.hoveredZodiacSign = null;
+            updateComponentInspector();
+            hideTooltip();
+          }
+        });
+
+        zodiacCanvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          if (state.playing) setPlaying(false);
+          const factor = state.fineScrub ? 0.00018 : 0.00085;
+          advanceTime(state.tYears + e.deltaY * factor);
+          markInteracted();
+        }, { passive: false });
+      })();
+
+      // Figure 6 Cross-Section Canvas Hover & Click Identification
+      layersCanvas.addEventListener('pointermove', (e) => {
+        const rect = layersCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        let hit = null;
+        for (const c of layerColsHit) {
+          if (Math.abs(x - c.x) <= 38) { hit = c.id; break; }
+        }
+        if (hit !== state.hoveredComp) {
+          state.hoveredComp = hit;
+          updateComponentInspector();
+        }
+        if (hit) showTooltip(hit, e.clientX, e.clientY);
+        else hideTooltip();
+      });
+
+      layersCanvas.addEventListener('pointerleave', () => {
+        state.hoveredComp = null;
+        updateComponentInspector();
+        hideTooltip();
+      });
+
+      layersCanvas.addEventListener('click', (e) => {
+        const rect = layersCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        for (const c of layerColsHit) {
+          if (Math.abs(x - c.x) <= 38) {
+            state.selectedComp = state.selectedComp === c.id ? null : c.id;
+            updateComponentInspector();
+            break;
+          }
+        }
+      });
+
+      // Bottom Knurled Bronze Hand-Wheel Scrubber
+      const knurledWheel = document.getElementById('knurledWheel');
+      (() => {
+        let dragging = false;
+        let lastX = 0;
+        knurledWheel.addEventListener('pointerdown', (e) => {
+          knurledWheel.setPointerCapture(e.pointerId);
+          dragging = true;
+          lastX = e.clientX;
+          if (state.playing) setPlaying(false);
+        });
+        knurledWheel.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          lastX = e.clientX;
+          const daysPerPx = state.fineScrub ? 0.16 : 0.95;
+          advanceTime(state.tYears + (dx * daysPerPx) / TROPICAL_YEAR_DAYS);
+          markInteracted();
+        });
+        const stop = () => { dragging = false; };
+        knurledWheel.addEventListener('pointerup', stop);
+        knurledWheel.addEventListener('pointercancel', stop);
+      })();
+
+      // =========================================================================
+      // 7. CONTROLS, INTERACTIVE GEARTRAIN DIAGRAM, & KEYBOARD SHORTCUTS
+      // =========================================================================
+      const btnPlay = document.getElementById('btnPlay');
+      const btnFine = document.getElementById('btnFine');
+      const btnVectors = document.getElementById('btnVectors');
+      const btnFrameMech = document.getElementById('btnFrameMech');
+      const btnFrameB1 = document.getElementById('btnFrameB1');
+      const btnToggleLayers = document.getElementById('btnToggleLayers');
+      const layersDrawer = document.getElementById('layersDrawer');
+      const opacitySlider = document.getElementById('opacitySlider');
+      const btnXray = document.getElementById('btnXray');
+      const btnModeTurn = document.getElementById('btnModeTurn');
+      const btnModeOrbit = document.getElementById('btnModeOrbit');
+      const infoModal = document.getElementById('infoModal');
+      const diagramModal = document.getElementById('diagramModal');
+
+      function setPlaying(val) {
+        state.playing = val;
+        btnPlay.classList.toggle('playing', val);
+        btnPlay.setAttribute('aria-pressed', String(val));
+        btnPlay.textContent = val ? '⏸ Pause' : '▶ Play';
+      }
+
+      function setOpacityPct(pct) {
+        const clamped = Math.max(30, Math.min(100, pct));
+        state.gearOpacity = clamped / 100;
+        opacitySlider.value = String(clamped);
+        const isGhost = clamped <= 65;
+        btnXray.setAttribute('aria-pressed', String(isGhost));
+        btnXray.classList.toggle('active', isGhost);
+      }
+
+      opacitySlider.addEventListener('input', () => setOpacityPct(parseInt(opacitySlider.value, 10)));
+      btnXray.addEventListener('click', () => {
+        setOpacityPct(state.gearOpacity > 0.65 ? 48 : 100);
+        markInteracted();
+      });
+
+      // Drag Mode & 3D Camera Controls
+      btnModeTurn.addEventListener('click', () => {
+        state.dragMode = 'turn';
+        btnModeTurn.classList.add('active');
+        btnModeOrbit.classList.remove('active');
+        gearCanvas.classList.remove('orbit-cursor');
+      });
+
+      btnModeOrbit.addEventListener('click', () => {
+        state.dragMode = 'orbit';
+        btnModeOrbit.classList.add('active');
+        btnModeTurn.classList.remove('active');
+        gearCanvas.classList.add('orbit-cursor');
+        if (state.cam.targetTilt < 0.15) {
+          state.cam.targetTilt = clampTilt((40 * Math.PI) / 180);
+          state.cam.targetYaw = (-18 * Math.PI) / 180;
+        }
+        markInteracted();
+      });
+
+      btnZoomCloser.addEventListener('click', () => {
+        if (state.viewMode === 'machine3d') setViewMode('closeup');
+        else setViewMode('machine3d');
+        markInteracted();
+      });
+
+      document.getElementById('btnView3D').addEventListener('click', () => setViewMode('machine3d'));
+      document.getElementById('btnView2D').addEventListener('click', () => setViewMode('closeup'));
+      document.getElementById('btnViewLayers').addEventListener('click', () => {
+        setViewMode('stack');
+        if (state.gearOpacity > 0.85) setOpacityPct(60);
+      });
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        state.cam.targetZoom = clampZoom(state.cam.targetZoom * 1.25);
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        state.cam.targetZoom = clampZoom(state.cam.targetZoom / 1.25);
+      });
+      document.getElementById('btnZoomReset').addEventListener('click', () => {
+        setViewMode(state.viewMode);
+      });
+
+      btnPlay.addEventListener('click', () => { setPlaying(!state.playing); markInteracted(); });
+
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.speed = parseFloat(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      document.getElementById('btnStepBack').addEventListener('click', () => {
+        setPlaying(false);
+        advanceTime(state.tYears - 1 / TROPICAL_YEAR_DAYS);
+        markInteracted();
+      });
+      document.getElementById('btnStepFwd').addEventListener('click', () => {
+        setPlaying(false);
+        advanceTime(state.tYears + 1 / TROPICAL_YEAR_DAYS);
+        markInteracted();
+      });
+
+      btnFine.addEventListener('click', () => {
+        state.fineScrub = !state.fineScrub;
+        btnFine.setAttribute('aria-pressed', String(state.fineScrub));
+        btnFine.classList.toggle('active', state.fineScrub);
+        document.getElementById('knurledText').textContent = state.fineScrub
+          ? 'Fine Scrub Active (0.16 days/px)'
+          : 'Drag Wheel Forward Through Time';
+      });
+
+      btnVectors.addEventListener('click', () => {
+        state.showVectors = !state.showVectors;
+        btnVectors.setAttribute('aria-pressed', String(state.showVectors));
+        btnVectors.classList.toggle('active', state.showVectors);
+      });
+
+      btnFrameMech.addEventListener('click', () => {
+        state.frameMode = 'mech';
+        btnFrameMech.classList.add('active');
+        btnFrameB1.classList.remove('active');
+      });
+
+      btnFrameB1.addEventListener('click', () => {
+        state.frameMode = 'b1';
+        btnFrameB1.classList.add('active');
+        btnFrameMech.classList.remove('active');
+      });
+
+      btnToggleLayers.addEventListener('click', () => {
+        state.showLayers = !state.showLayers;
+        btnToggleLayers.setAttribute('aria-pressed', String(state.showLayers));
+        btnToggleLayers.classList.toggle('active', state.showLayers);
+        layersDrawer.classList.toggle('open', state.showLayers);
+        requestAnimationFrame(() => resizeAll());
+      });
+
+      // Gear Ribbon chips (hover + click identify!)
+      const gearRibbon = document.getElementById('gearRibbon');
+      gearRibbon.addEventListener('pointerover', (e) => {
+        const chip = e.target.closest('.gear-chip');
+        if (!chip) return;
+        state.hoveredComp = chip.dataset.gear;
+        updateComponentInspector();
+      });
+      gearRibbon.addEventListener('pointerout', (e) => {
+        if (!e.relatedTarget || !gearRibbon.contains(e.relatedTarget)) {
+          state.hoveredComp = null;
+          updateComponentInspector();
+        }
+      });
+      gearRibbon.addEventListener('click', (e) => {
+        const chip = e.target.closest('.gear-chip');
+        if (!chip) return;
+        const id = chip.dataset.gear;
+        state.selectedComp = state.selectedComp === id ? null : id;
+        updateComponentInspector();
+      });
+
+      // Astronomical Jumps
+      document.getElementById('btnJumpPreRetro').addEventListener('click', () => {
+        setPlaying(false);
+        jumpToSynodicAngle(ALPHA_STAT_1 - (14 / SYNODIC_PERIOD_DAYS) * TAU, 60);
+        markInteracted();
+      });
+      document.getElementById('btnJumpInfConj').addEventListener('click', () => {
+        setPlaying(false);
+        jumpToSynodicAngle(Math.PI, 85);
+        markInteracted();
+      });
+      document.getElementById('btnJumpMaxElong').addEventListener('click', () => {
+        setPlaying(false);
+        jumpToSynodicAngle(ALPHA_MAX_ELONG_E, 60);
+        markInteracted();
+      });
+      document.getElementById('btnClearTrail').addEventListener('click', () => resetTrail(2));
+
+      document.getElementById('btnDemoRetro').addEventListener('click', () => {
+        jumpToSynodicAngle(ALPHA_STAT_1 - (10 / SYNODIC_PERIOD_DAYS) * TAU, 70);
+        state.speed = 0.25;
+        document.querySelectorAll('.speed-btn').forEach((b) => b.classList.toggle('active', b.dataset.speed === '0.12'));
+        setPlaying(true);
+        markInteracted();
+      });
+
+      // ── Interactive Geartrain Diagram Modal & #geartrain Deep-Link ──
+      let activeDiagramNode = 'g63';
+
+      function selectDiagramNode(id) {
+        if (!COMPONENTS[id]) return;
+        activeDiagramNode = id;
+        const info = COMPONENTS[id];
+        document.getElementById('diagNodeTitle').textContent = `${info.name} — ${info.meta}`;
+        document.getElementById('diagNodeDesc').textContent = info.desc;
+        document.querySelectorAll('.diag-node').forEach((n) => n.classList.toggle('active', n.dataset.node === id));
+      }
+
+      document.querySelectorAll('.diag-node').forEach((node) => {
+        const id = node.dataset.node;
+        node.addEventListener('pointerenter', () => selectDiagramNode(id));
+        node.addEventListener('click', () => selectDiagramNode(id));
+      });
+
+      document.getElementById('btnDiagHighlight').addEventListener('click', () => {
+        if (state.viewMode === 'machine3d') setViewMode('closeup', activeDiagramNode);
+        else {
+          state.selectedComp = activeDiagramNode;
+          updateComponentInspector();
+        }
+        diagramModal.close();
+        if (location.hash === '#geartrain') history.replaceState(null, '', location.pathname + location.search);
+      });
+
+      function openGeartrainDiagram(e) {
+        if (e) e.preventDefault();
+        hideTooltip();
+        selectDiagramNode(state.selectedComp || activeDiagramNode);
+        if (!diagramModal.open) diagramModal.showModal();
+      }
+
+      document.getElementById('linkGeartrainTop').addEventListener('click', openGeartrainDiagram);
+      document.getElementById('linkGeartrainInline').addEventListener('click', openGeartrainDiagram);
+      document.getElementById('btnCloseDiagram').addEventListener('click', () => {
+        diagramModal.close();
+        if (location.hash === '#geartrain') history.replaceState(null, '', location.pathname + location.search);
+      });
+      diagramModal.addEventListener('click', (e) => {
+        if (e.target === diagramModal) {
+          diagramModal.close();
+          if (location.hash === '#geartrain') history.replaceState(null, '', location.pathname + location.search);
+        }
+      });
+
+      if (location.hash === '#geartrain') {
+        requestAnimationFrame(() => openGeartrainDiagram());
+      }
+      window.addEventListener('hashchange', () => {
+        if (location.hash === '#geartrain') openGeartrainDiagram();
+      });
+
+      // UCL Evidence Modal
+      document.getElementById('btnInfo').addEventListener('click', () => { hideTooltip(); infoModal.showModal(); });
+      document.getElementById('btnCloseModal').addEventListener('click', () => infoModal.close());
+      infoModal.addEventListener('click', (e) => { if (e.target === infoModal) infoModal.close(); });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (infoModal.open || diagramModal.open) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          setPlaying(!state.playing);
+          markInteracted();
+        } else if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          setPlaying(false);
+          advanceTime(state.tYears + (e.shiftKey ? 10 : 1) / TROPICAL_YEAR_DAYS);
+          markInteracted();
+        } else if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          setPlaying(false);
+          advanceTime(state.tYears - (e.shiftKey ? 10 : 1) / TROPICAL_YEAR_DAYS);
+          markInteracted();
+        } else if (e.key === 'x' || e.key === 'X') {
+          btnXray.click();
+        } else if (e.key === 'g' || e.key === 'G') {
+          openGeartrainDiagram();
+        } else if (e.key === 'f' || e.key === 'F') {
+          btnFrameMech.classList.contains('active') ? btnFrameB1.click() : btnFrameMech.click();
+        } else if (e.key === 'l' || e.key === 'L') {
+          btnToggleLayers.click();
+        } else if (e.key === 'r' || e.key === 'R') {
+          document.getElementById('btnJumpPreRetro').click();
+        }
+      });
+
+      // =========================================================================
+      // 8. ANIMATION LOOP (SMOOTH 60FPS CAMERA + KINEMATICS)
+      // =========================================================================
+      let lastTs = performance.now();
+
+      function tick(ts) {
+        const dtSec = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        // Smooth camera interpolation for 3D Machine <-> Gear Close-Up fly-in & zoom
+        const lerp = 1 - Math.exp(-dtSec * 8.5);
+        state.cam.zoom += (state.cam.targetZoom - state.cam.zoom) * lerp;
+        state.cam.tilt += (state.cam.targetTilt - state.cam.tilt) * lerp;
+        state.cam.yaw += (state.cam.targetYaw - state.cam.yaw) * lerp;
+        state.cam.housing += (state.cam.targetHousing - state.cam.housing) * lerp;
+        state.cam.panX += (state.cam.targetPanX - state.cam.panX) * lerp;
+        state.cam.panY += (state.cam.targetPanY - state.cam.panY) * lerp;
+
+        if (state.playing) {
+          const daysDelta = dtSec * 32 * state.speed;
+          advanceTime(state.tYears + daysDelta / TROPICAL_YEAR_DAYS);
+        }
+
+        const k = evalKinematics(state.tYears);
+        renderGearCanvas(k);
+        renderZodiacCanvas(k);
+        if (state.showLayers) renderLayersCanvas(k);
+        updateTelemetry(k);
+
+        requestAnimationFrame(tick);
+      }
+
+      resizeAll();
+      resetTrail(75);
+      updateComponentInspector();
+      selectDiagramNode('g63');
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
