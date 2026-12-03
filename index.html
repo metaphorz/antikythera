@@ -38,21 +38,24 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    html, body {
+    html {
       margin: 0;
       padding: 0;
-      height: 100%;
-      background: radial-gradient(ellipse at 50% 0%, #1a202e 0%, var(--bg-deep) 68%);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+      background: var(--bg-deep);
+      overflow-x: clip;
     }
 
     body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 0%, #1a202e 0%, var(--bg-deep) 68%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
       display: flex;
       flex-direction: column;
       min-height: 100dvh;
+      overflow-x: clip;
       padding:
         env(safe-area-inset-top, 0px)
         env(safe-area-inset-right, 0px)
@@ -356,13 +359,12 @@
       flex: 1 1 auto;
       position: relative;
       min-height: 280px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       overflow: hidden;
     }
 
     canvas.interactive-dial {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       display: block;
@@ -1027,8 +1029,10 @@
     }
 
     @media (max-width: 980px) {
-      .stage { grid-template-columns: 1fr; }
-      .canvas-wrap { min-height: 330px; }
+      .workspace { flex: 0 0 auto; }
+      .stage { grid-template-columns: 1fr; flex: 0 0 auto; min-height: 0; }
+      .panel { flex: 0 0 auto; }
+      .canvas-wrap { flex: 0 0 auto; height: clamp(320px, 66vw, 480px); min-height: 320px; }
       .dock { grid-template-columns: 1fr; gap: 9px; }
       .dock-group { justify-content: center; }
     }
@@ -2110,8 +2114,8 @@
         layers: { w: 800, h: 118 },
       };
 
-      function resizeCanvas(canvas, ctx) {
-        const rect = canvas.getBoundingClientRect();
+      function resizeCanvas(canvas, ctx, useParent = false) {
+        const rect = (useParent && canvas.parentElement ? canvas.parentElement : canvas).getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         const w = Math.max(10, Math.round(rect.width));
         const h = Math.max(10, Math.round(rect.height));
@@ -2127,12 +2131,12 @@
       }
 
       function resizeAll(repaint = true) {
-        const g = resizeCanvas(gearCanvas, gearCtx);
+        const g = resizeCanvas(gearCanvas, gearCtx, true);
         canvasMetrics.gear = {
           w: g.w, h: g.h, cx: g.w / 2, cy: g.h / 2,
           baseScale: (Math.min(g.w, g.h) * 0.445) / (R_B1 + 6),
         };
-        const z = resizeCanvas(zodiacCanvas, zodiacCtx);
+        const z = resizeCanvas(zodiacCanvas, zodiacCtx, true);
         canvasMetrics.zodiac = {
           w: z.w, h: z.h, cx: z.w / 2, cy: z.h / 2,
           radius: Math.min(z.w, z.h) * 0.455,
